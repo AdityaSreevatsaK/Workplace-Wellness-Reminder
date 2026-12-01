@@ -1,6 +1,6 @@
 # Test and verification record
 
-**Date:** 2 December 2026. **Version:** 0.2.0 unsigned source prototype.
+**Date:** 2 December 2026. **Version:** v0.2.0 verified baseline; v0.3.0 unsigned build pending CI validation.
 
 ## Verified locally in the development environment
 
@@ -27,3 +27,10 @@
 5. Test custom intervals, pause/resume, enable/disable, settings persistence and exit.
 6. Verify startup registration and complete uninstall on an approved test account.
 7. Measure process resources with deploy/Measure-Resources.ps1. Report only anonymised aggregates outside the public repository.
+
+## v0.3 identity validation (pending current build)
+
+- Reproducible 16/32/48/256px ICO generator and original design reference added.
+- Windows VERSIONINFO, standard-user asInvoker manifest and tray identity added to source.
+- Linux icon format/determinism unit test and Windows embedded resource test introduced. **Do not mark these passed until the v0.3 CI run completes.**
+- Windows 11 visual tests, App properties, SmartScreen prompt, signing, sustained resource usage and enterprise approval still require target-device and IT checks.

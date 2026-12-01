@@ -26,3 +26,7 @@
 - Scripts do not offer an atomic update or centrally managed rollback.
 - OS resource consumption and all device-level behaviour remain unmeasured.
 - The repository is public and must never contain employer/client material.
+
+## v0.3 resource identity
+
+The Windows build embeds original icon, product/version metadata and an asInvoker/no-uiAccess manifest. These are application identity details, not security approval, code signing or SmartScreen bypass. Evaluate [IT/security release note](IT_SECURITY_RELEASE_NOTE.md) before any managed pilot.

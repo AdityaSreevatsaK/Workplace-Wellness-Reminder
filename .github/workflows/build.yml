@@ -16,6 +16,8 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Verify reproducible icon generator
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
   windows-x64:
     runs-on: windows-2022
     steps:
@@ -26,6 +28,22 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Check Windows file details
+        shell: pwsh
+        run: |
+          $binary = 'build/Release/WorkplaceWellnessReminder.exe'
+          $info = (Get-Item $binary).VersionInfo
+          if ($info.FileDescription -ne 'Workplace Wellness Reminder') {
+            throw "Incorrect file description: $($info.FileDescription)"
+          }
+          if ($info.ProductVersion -ne '0.3.0.0') {
+            throw "Incorrect product version: $($info.ProductVersion)"
+          }
+          $signature = Get-AuthenticodeSignature $binary
+          if ($signature.Status -ne 'NotSigned') {
+            throw "Unsigned prototype unexpectedly has signature status $($signature.Status)"
+          }
+          Get-FileHash -Path $binary -Algorithm SHA256 | Format-List
       - name: Upload unsigned pilot binary
         uses: actions/upload-artifact@v4
         with:

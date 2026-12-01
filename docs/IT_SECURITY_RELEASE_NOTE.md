@@ -2,7 +2,7 @@
 
 **Document type:** Proposed review request, not an approval, deployment instruction or completed security assessment.  
 **Product:** Workplace Wellness Reminder, Windows 11 x64.  
-**Current baseline:** v0.2 unsigned prototype; v0.3 application identity/metadata is planned, not yet implemented.  
+**Current baseline:** v0.2 unsigned prototype; v0.3 application identity/metadata is implemented in source; Windows CI and target-device verification are separate gates.  
 **Repository:** Public, generic prototype only: https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder
 
 ## Purpose
@@ -56,3 +56,7 @@ Adding a logo, version resource, file description or `CompanyName` field **does 
 - [Microsoft: Code signing options for Windows app developers](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
 - [Microsoft: Manage App Control for Business with Intune](https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/manage-app-control)
 - [Microsoft: Microsoft Defender SmartScreen FAQ](https://learn.microsoft.com/en-us/windows/security/threat-protection/microsoft-defender-smartscreen/microsoft-defender-smartscreen-overview)
+
+## v0.3 development-only resource change
+
+The executable build now embeds original two-runner icon artwork, version details and a standard-user application manifest. No employer branding, publisher certification, code signing, telemetry, elevation or deployment controls have been added. This does **not** eliminate SmartScreen warnings. Release trust decisions and signing must be made by IT.

@@ -59,3 +59,13 @@ Alternatives considered:
 - Notification icon handling uses NIIF_USER when an icon is available and falls back to NIIF_INFO when not.
 - Actual appearance depends on the Windows notification implementation and must be checked on a target laptop.
 - Do not invent or transform an employer logo until its use is explicitly approved.
+
+## ADR-007: Build-time icon and version resources (v0.3)
+
+**Status:** implemented in source; Windows CI and visual acceptance required.
+
+- Embed an original two-runner application symbol and standard `VS_VERSION_INFO` resource. Preserve different hydration and movement reminder icons.
+- Generate a multi-resolution ICO using a build-time Python standard-library script; no image libraries or Python runtime are deployed with the executable.
+- Embed one explicit `asInvoker` Windows manifest, disabling the MSVC-generated duplicate.
+- Do not claim a legal or organisational publisher using `CompanyName` without approval. Only Authenticode signing can assert certificate-backed publisher identity, and it does not guarantee SmartScreen reputation.
+- Keep the utility offline, event-driven, single-process and IT-approval gated.

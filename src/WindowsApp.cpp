@@ -16,6 +16,7 @@
 #include <wtsapi32.h>
 #include "ReminderScheduler.h"
 #include "ReminderIcons.h"
+#include "resource.h"
 
 #include <algorithm>
 #include <chrono>
@@ -254,7 +255,9 @@ private:
         nid.uID = kTrayIconId;
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         nid.uCallbackMessage = kTrayMessage;
-        nid.hIcon = LoadIconW(nullptr, IDI_INFORMATION);
+        const HICON appIcon = LoadIconW(GetModuleHandleW(nullptr),
+                                        MAKEINTRESOURCEW(IDI_WELLNESS_APP));
+        nid.hIcon = appIcon ? appIcon : LoadIconW(nullptr, IDI_INFORMATION);
         lstrcpynW(nid.szTip,
                   developerMode_ ? L"Wellness Reminder [TEST MODE: 30s / 60s]"
                                  : L"Workplace Wellness Reminder",
