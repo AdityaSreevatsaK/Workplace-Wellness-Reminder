@@ -79,3 +79,12 @@ Alternatives considered:
 - Build a 16/32/48/256-pixel Windows ICO using a deterministic standard-library-only build tool. No runtime processing or additional dependencies.
 - Remove the obsolete procedural SVG and test the source checksum so it cannot silently revert.
 - Preserve distinct water and movement notification icons. Keep code signing and SmartScreen trust separate from visual design.
+
+## ADR-009: Restore standard Windows notification icon and expose diagnostics (v0.3.2)
+
+**Status:** implemented in source, pending Windows visual verification.
+
+- Separate application identity from notification content: preserve approved pixel-art ICO for Explorer and tray; use reliable standard `NIIF_INFO` for reminder notifications, rather than custom `NIIF_USER` `hBalloonIcon` graphics.
+- Existing short water/movement messages remain distinct. Avoid modern notification frameworks and any new runtime dependencies until justified by verified behaviour.
+- Expose **Status and diagnostics** only from the tray. Normal reminders stay non-modal and respect Windows quiet/presentation/lock restrictions. Do not promise the banner appeared merely because Shell_NotifyIcon returned success.
+- Per-user installer verifies startup registration and gives an explicit success confirmation when interactive, with a `-Quiet` option for authorised IT automation. Launching an extracted EXE remains portable, with no installation.

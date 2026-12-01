@@ -2,7 +2,7 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned v0.3.1 engineering prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.3.2 engineering prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
@@ -10,7 +10,7 @@ A lightweight, offline-first **Windows 11** background utility for optional wate
 - One tray icon and native Windows notifications, without a large application window.
 - Adjustable water interval (30/45/60 minutes) and movement interval (45/60/90 minutes).
 - Pause for 15 or 30 minutes, resume, disable either reminder, and preview both notifications.
-- Distinct lightweight in-memory water-glass and walking-person notification icons.
+- Distinct hydration and movement **messages** using the standard Windows notification information icon for reliability. The approved pixel-art running duo remains the **application/tray icon**.
 - The approved **pixel-art man and woman running in matching shirts, ties and formal trousers** as the application icon (Explorer/tray). A compact 96-pixel palette source is embedded as 16/32/48/256-pixel icons using Python standard-library code at build time; the installed application requires no Python.
 - Windows file metadata and a standard-user `asInvoker` manifest. **These do not sign or establish SmartScreen reputation.**
 - Explicit developer-only short-interval mode for testing: water **30 seconds**, movement **60 seconds**. Normal preferences remain unchanged.
@@ -34,7 +34,7 @@ ctest --test-dir build -C Release --output-on-failure
 # build\Release\WorkplaceWellnessReminder.exe
 ```
 
-Run directly to test, then right-click the tray icon, which may be behind **Show hidden icons**. Choose **Test notification**, **Preview hydration reminder**, or **Preview movement reminder**. Notification appearance and per-reminder icon rendering depend on Windows settings and enterprise policy.
+Run directly to test, then right-click the tray icon, which may be behind **Show hidden icons**. Choose **Test notification**, **Preview hydration reminder**, **Preview movement reminder**, or **Status and diagnostics**. If Windows reports a restricted state or the notification request fails, an explicit user-invoked test explains the reason. Successful API submission does not guarantee a visible Windows banner. Notification appearance and per-reminder icon rendering depend on Windows settings and enterprise policy.
 
 ### Verify 45/60-minute logic without waiting
 
@@ -45,11 +45,17 @@ The scheduler is covered by simulated-clock tests, run in seconds via `ctest`. T
 .\WorkplaceWellnessReminder.exe --dev-test
 ```
 
-The tray menu and tooltip will visibly display **TEST MODE: water 30s, movement 60s**. Test mode overrides timer periods only in memory, does not change the saved 45/60-minute defaults, and disables interval selection while active. Water and movement enable/disable choices remain available. Quit via the tray menu to end the test. Launch the same executable normally, without arguments, to restore regular intervals. Do **not** deploy with `--dev-test`.
+The tray menu and tooltip will visibly display **TEST MODE: water 30s, movement 60s**. Launching test mode whilst another instance is already running displays an explicit explanation; exit the existing tray app first. Test mode overrides timer periods only in memory, does not change the saved 45/60-minute defaults, and disables interval selection while active. Water and movement enable/disable choices remain available. Quit via the tray menu to end the test. Launch the same executable normally, without arguments, to restore regular intervals. Do **not** deploy with `--dev-test`.
 
 No automatic start-up is configured merely by launching an extracted executable. The per-user install script below registers sign-in startup only when explicitly run.
 
 A GitHub Actions workflow builds the Windows x64 executable and portable Linux tests and uploads an **unsigned** Windows artefact. It does not deploy software.
+
+### Installation confirmation and startup (only after IT approval)
+
+**Double-clicking an extracted EXE runs it, but is not installation.** No confirmation is shown for a normal background launch. A successful per-user installation script now prints a verified confirmation and, in an interactive session, displays one confirmation dialogue. Start-up is registered for **next sign-in**, not automatically on install. Use `-Quiet` to suppress the dialogue in an IT-managed process.
+
+For a running portable app, use **Status and diagnostics** in the tray to check the executable path, normal/test mode, enabled reminders, pause state and Windows notification availability.
 
 ### Installation (only after IT approval)
 
@@ -62,7 +68,7 @@ Scripts use the current user's profile and HKCU sign-in startup key. They are re
 
 ## Verification
 
-The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 CI icon validation is pending its new run.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
+The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 [Linux/Windows CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46729578060); v0.3.2 CI verification pending.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
 
 Suggested engineering targets, not measured facts: near-zero idle CPU and ideally under 10 MiB private working set. A local process-only sampler is in `deploy/Measure-Resources.ps1`.
 
@@ -76,7 +82,7 @@ Suggested engineering targets, not measured facts: near-zero idle CPU and ideall
 - [Proposed IT/security release note](docs/IT_SECURITY_RELEASE_NOTE.md)
 - [Agent guidance](AGENTS.md)
 
-**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment are outside v0.3.1. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
+**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment are outside v0.3.2. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
 
 ### Publisher trust and SmartScreen
 

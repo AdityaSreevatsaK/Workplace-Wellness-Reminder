@@ -35,3 +35,9 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - Its compact authoritative source is `assets/pixel-runners.palette.b64`; `tools/generate_icon.py` generates the Windows ICO at build time.
 - CI checks a SHA-256 checksum of the source pixels in `tests/test_icon_asset.py`. Do not regenerate art without explicit owner direction.
 - Keep distinct water/movement reminder icons, no additional runtime dependencies and no employer logo.
+
+## Notification regression and startup feedback
+
+- v0.3.2 restores NIIF_INFO and removes custom notification balloon icons, while preserving the approved pixel-art application/tray icon. Do not confuse tray identity with notification content.
+- Keep auto-reminders silent when blocked by OS/session policy. Test and Status actions may provide diagnostic dialogues when explicitly selected.
+- Launching the EXE is not installing the application. The per-user install helper confirms completion after copy and HKCU Run verification, with -Quiet for IT automation. Do not auto-install.

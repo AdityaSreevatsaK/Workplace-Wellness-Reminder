@@ -42,3 +42,12 @@
 - Automated source-checksum and Windows resource tests are in place. CI must pass before declaring the new binary verified.
 - The image is pixel-art and will necessarily lose some detail at a 16-pixel Windows tray size. Its real Windows 11 appearance remains to be checked.
 - This is an icon replacement only. No new SmartScreen trust, code signing, installation permission or employee deployment has been added.
+
+## v0.3.2 reported notification regression
+
+- A user reported no visible notifications after upgrading to v0.3.1. **The exact cause has not been verified on the target laptop.** The application could also be in normal (45/60-minute) mode, blocked by Do Not Disturb, paused or silently prevented from launching a second copy.
+- v0.3.2 restores the standard `NIIF_INFO` notification mode that produced an initial successful smoke-test screenshot, while preserving the approved pixel-art app/tray icon.
+- A new user-invoked **Status and diagnostics** menu and explicit test failure explanations help separate application/session restrictions from a Windows-accepted request. Windows may still hide a request for other reasons.
+- Starting `--dev-test` whilst another process is running now explains why the new test session did not start.
+- Installation script now verifies copied file and Run registry entry and provides interactive confirmation; `-Quiet` suppresses GUI confirmation. This is **not** a signed installer or approved IT distribution.
+- CI compilation/tests and actual notification delivery, lock/session behaviour, startup installation, GUI confirmation and performance must be tested separately. Do not claim the regression resolved until target-device testing succeeds.

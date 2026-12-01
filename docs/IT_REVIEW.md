@@ -30,3 +30,7 @@
 ## v0.3 resource identity
 
 The Windows build embeds original icon, product/version metadata and an asInvoker/no-uiAccess manifest. These are application identity details, not security approval, code signing or SmartScreen bypass. Evaluate [IT/security release note](IT_SECURITY_RELEASE_NOTE.md) before any managed pilot.
+
+## v0.3.2 launch and installation clarity
+
+The script optionally displays a local installation confirmation after verifying the copied file and HKCU Run registration. IT automation can pass `-Quiet`. Manual EXE launch does not install the app, and no new background service is added. Only a small controlled pilot after formal IT approval is contemplated.

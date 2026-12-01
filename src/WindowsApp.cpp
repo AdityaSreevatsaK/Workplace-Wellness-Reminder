@@ -15,12 +15,12 @@
 #include <shellapi.h>
 #include <wtsapi32.h>
 #include "ReminderScheduler.h"
-#include "ReminderIcons.h"
 #include "resource.h"
 
 #include <algorithm>
 #include <chrono>
 #include <limits>
+#include <cwchar>
 
 namespace {
 
@@ -44,7 +44,10 @@ constexpr UINT ID_RESUME = 340;
 constexpr UINT ID_TEST = 350;
 constexpr UINT ID_PREVIEW_WATER = 351;
 constexpr UINT ID_PREVIEW_MOVEMENT = 352;
+constexpr UINT ID_STATUS = 353;
 constexpr UINT ID_EXIT = 399;
+
+enum class NotificationRequest { Sent, SessionInactive, WindowsRestricted, ShellRejected };
 
 using wellness::Clock;
 using wellness::ReminderKind;
@@ -105,8 +108,6 @@ public:
         // Lock detection is required, not an optional best-effort feature.
         if (!WTSRegisterSessionNotification(hwnd_, NOTIFY_FOR_THIS_SESSION)) return false;
         sessionRegistered_ = true;
-        waterIcon_ = wellness::CreateReminderIcon(ReminderKind::Water);
-        movementIcon_ = wellness::CreateReminderIcon(ReminderKind::Movement);
         if (!AddTrayIcon()) return false;
         RearmTimer();
         return true;
@@ -125,14 +126,6 @@ public:
         if (sessionRegistered_) {
             WTSUnRegisterSessionNotification(hwnd_);
             sessionRegistered_ = false;
-        }
-        if (waterIcon_) {
-            DestroyIcon(waterIcon_);
-            waterIcon_ = nullptr;
-        }
-        if (movementIcon_) {
-            DestroyIcon(movementIcon_);
-            movementIcon_ = nullptr;
         }
     }
 
@@ -168,15 +161,13 @@ public:
         const auto due = scheduler_.Advance(Clock::now());
         if (due.water && due.movement) {
             ShowNotification(L"Hydration and movement break",
-                             L"Drink some water, then take a short walk or stretch.",
-                             ReminderKind::Movement);
+                             L"Drink some water, then take a short walk or stretch.");
         } else if (due.water) {
             ShowNotification(L"Hydration reminder",
-                             L"Please take a short water break.", ReminderKind::Water);
+                             L"Please take a short water break.");
         } else if (due.movement) {
             ShowNotification(L"Movement reminder",
-                             L"Stand up, walk a little or stretch for 1-2 minutes.",
-                             ReminderKind::Movement);
+                             L"Stand up, walk a little or stretch for 1-2 minutes.");
         }
         RearmTimer();
     }
@@ -218,18 +209,22 @@ public:
                 scheduler_.Resume(now);
                 break;
             case ID_TEST:
-                ShowNotification(L"Wellness reminders are ready",
-                                 L"Notifications appear when Windows permits them.",
-                                 ReminderKind::Water);
+                ReportTestResult(ShowNotification(
+                    L"Wellness reminders are ready",
+                    L"Notifications appear when Windows permits them."));
                 return;
             case ID_PREVIEW_WATER:
-                ShowNotification(L"Hydration reminder",
-                                 L"Please take a short water break.", ReminderKind::Water);
+                ReportTestResult(ShowNotification(
+                    L"Hydration reminder",
+                    L"Please take a short water break."));
                 return;
             case ID_PREVIEW_MOVEMENT:
-                ShowNotification(L"Movement reminder",
-                                 L"Stand up, walk a little or stretch for 1-2 minutes.",
-                                 ReminderKind::Movement);
+                ReportTestResult(ShowNotification(
+                    L"Movement reminder",
+                    L"Stand up, walk a little or stretch for 1-2 minutes."));
+                return;
+            case ID_STATUS:
+                ShowStatus();
                 return;
             case ID_EXIT:
                 DestroyWindow(hwnd_);
@@ -269,28 +264,103 @@ private:
         return true;
     }
 
-    void ShowNotification(const wchar_t* title, const wchar_t* message,
-                          ReminderKind kind) {
-        if (!trayAdded_ || locked_ || disconnected_ || suspended_ || scheduler_.IsPaused())
-            return;
+    // A successful request does not prove Windows displayed a banner.
+    NotificationRequest ShowNotification(const wchar_t* title, const wchar_t* message) {
+        if (!trayAdded_ || locked_ || disconnected_ || suspended_ ||
+            scheduler_.IsPaused() || !scheduler_.IsSessionActive()) {
+            return NotificationRequest::SessionInactive;
+        }
 
-        // Suppress in presentations, full-screen, quiet or busy states.
         QUERY_USER_NOTIFICATION_STATE state = QUNS_NOT_PRESENT;
         if (FAILED(SHQueryUserNotificationState(&state)) ||
-            state != QUNS_ACCEPTS_NOTIFICATIONS) return;
+            state != QUNS_ACCEPTS_NOTIFICATIONS) {
+            return NotificationRequest::WindowsRestricted;
+        }
 
         NOTIFYICONDATAW nid{};
         nid.cbSize = sizeof(nid);
         nid.hWnd = hwnd_;
         nid.uID = kTrayIconId;
         nid.uFlags = NIF_INFO;
-        const HICON icon = kind == ReminderKind::Water ? waterIcon_ : movementIcon_;
-        nid.dwInfoFlags = (icon ? NIIF_USER : NIIF_INFO) |
-                          NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
-        nid.hBalloonIcon = icon;
+        // Keep the approved pixel-art app icon in the tray and restore the
+        // previously working standard Windows notification information icon.
+        nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
         lstrcpynW(nid.szInfoTitle, title, static_cast<int>(ARRAYSIZE(nid.szInfoTitle)));
         lstrcpynW(nid.szInfo, message, static_cast<int>(ARRAYSIZE(nid.szInfo)));
-        Shell_NotifyIconW(NIM_MODIFY, &nid);
+        return Shell_NotifyIconW(NIM_MODIFY, &nid)
+                   ? NotificationRequest::Sent
+                   : NotificationRequest::ShellRejected;
+    }
+
+    // Only explicit user-initiated tests can display diagnostic dialogues.
+    void ReportTestResult(NotificationRequest result) {
+        const wchar_t* reason = nullptr;
+        switch (result) {
+            case NotificationRequest::Sent:
+                return;
+            case NotificationRequest::SessionInactive:
+                reason = L"Reminders are paused, the session is inactive, or the tray icon "
+                         L"is unavailable. Resume reminders and unlock the laptop.";
+                break;
+            case NotificationRequest::WindowsRestricted:
+                reason = L"Windows currently reports a restricted notification state. "
+                         L"Check Do Not Disturb, full-screen/presentation mode and "
+                         L"Settings > System > Notifications.";
+                break;
+            case NotificationRequest::ShellRejected:
+                reason = L"Windows rejected the notification request. Exit and restart "
+                         L"the application, then inspect Status and diagnostics.";
+                break;
+        }
+        MessageBoxW(hwnd_, reason, L"Notification test could not run",
+                    MB_OK | MB_ICONINFORMATION);
+    }
+
+    void ShowStatus() {
+        wchar_t executable[MAX_PATH]{};
+        if (!GetModuleFileNameW(nullptr, executable, MAX_PATH)) {
+            lstrcpynW(executable, L"(executable path unavailable)", MAX_PATH);
+        }
+        QUERY_USER_NOTIFICATION_STATE state = QUNS_NOT_PRESENT;
+        const HRESULT hr = SHQueryUserNotificationState(&state);
+        const wchar_t* osState = L"Unknown (Windows query failed)";
+        if (SUCCEEDED(hr)) {
+            switch (state) {
+                case QUNS_ACCEPTS_NOTIFICATIONS:
+                    osState = L"Allows requests (banner not guaranteed)"; break;
+                case QUNS_NOT_PRESENT:
+                    osState = L"Session locked or user not present"; break;
+                case QUNS_BUSY:
+                case QUNS_RUNNING_D3D_FULL_SCREEN:
+                case QUNS_PRESENTATION_MODE:
+                    osState = L"Busy, full-screen or presentation mode"; break;
+                case QUNS_QUIET_TIME:
+                    osState = L"Windows quiet time"; break;
+                case QUNS_APP:
+                    osState = L"Application notification restrictions"; break;
+                default:
+                    osState = L"Other Windows notification state"; break;
+            }
+        }
+        const auto settings = scheduler_.GetSettings();
+        const wchar_t* mode = developerMode_ ? L"Developer (30/60 seconds)"
+                                            : L"Normal (saved intervals)";
+        wchar_t details[1024]{};
+        swprintf_s(details, ARRAYSIZE(details),
+                   L"Mode: %ls\nWater: %d minutes (%ls)\n"
+                   L"Movement: %d minutes (%ls)\nPaused: %ls\n"
+                   L"Session: %ls\nWindows notifications: %ls\n\n"
+                   L"Executable: %ls\n\n"
+                   L"Launching an .exe is not installation. "
+                   L"Installation registers sign-in startup separately.",
+                   mode,
+                   settings.waterMinutes, settings.waterEnabled ? L"on" : L"off",
+                   settings.movementMinutes, settings.movementEnabled ? L"on" : L"off",
+                   scheduler_.IsPaused() ? L"yes" : L"no",
+                   scheduler_.IsSessionActive() ? L"active" : L"inactive",
+                   osState, executable);
+        MessageBoxW(hwnd_, details, L"Wellness Reminder: Status",
+                    MB_OK | MB_ICONINFORMATION);
     }
 
     void SyncActive() {
@@ -358,6 +428,7 @@ private:
         add(menu, MF_STRING, ID_TEST, L"Test notification");
         add(menu, MF_STRING, ID_PREVIEW_WATER, L"Preview hydration reminder");
         add(menu, MF_STRING, ID_PREVIEW_MOVEMENT, L"Preview movement reminder");
+        add(menu, MF_STRING, ID_STATUS, L"Status and diagnostics");
         add(menu, MF_STRING, ID_EXIT, L"Exit");
 
         POINT position{};
@@ -372,8 +443,6 @@ private:
     HWND hwnd_ = nullptr;
     ReminderScheduler scheduler_;
     bool developerMode_ = false;
-    HICON waterIcon_ = nullptr;
-    HICON movementIcon_ = nullptr;
     bool trayAdded_ = false;
     bool sessionRegistered_ = false;
     bool locked_ = false;
@@ -421,6 +490,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
                                 L"Local\\WorkplaceWellnessReminder.SingleInstance");
     if (!mutex) return 1;
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        // A running previous version otherwise silently blocks developer testing.
+        if (wcsstr(GetCommandLineW(), L"--dev-test") != nullptr) {
+            MessageBoxW(nullptr,
+                L"Wellness Reminder is already running. Exit the existing tray "
+                L"instance, then launch --dev-test again.",
+                L"Already running", MB_OK | MB_ICONINFORMATION);
+        }
         CloseHandle(mutex);
         return 0;
     }
