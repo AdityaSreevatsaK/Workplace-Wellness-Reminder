@@ -4,13 +4,13 @@
 
 ## Verified locally in the development environment
 
-- Portable scheduler: v0.1 CMake + GCC release build and CTest PASS; v0.2 CI verification pending.
+- Portable scheduler: v0.1 CMake + GCC release build and CTest PASS; v0.2 Linux and Windows x64 CI scheduler tests PASS.
 - Clang debug build with AddressSanitizer and UndefinedBehaviourSanitizer, CTest PASS.
 - Tests cover 45/60-minute intervals, unlock/lock timing, paused/resumed countdowns, disabling reminders, custom intervals, backlog suppression and simultaneous events.
 
 ## Not verified
 
-- v0.1 Linux and Windows x64 CI builds/tests passed on [run #46713757347](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46713757347). v0.2 CI results must be verified independently.
+- v0.1 Linux and Windows x64 CI builds/tests passed on [run #46713757347](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46713757347). v0.2 CI builds/tests passed on [run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284).
 - v0.1 user screenshots show 1.7 MB Task Manager memory, 0% CPU at capture and one successful test notification after disabling Do Not Disturb. Neither long-running performance nor the short-interval mode has been measured yet.
 - v0.2 water/movement icon rendering, automatic notifications on short developer timers, quiet-mode and policy behaviour.
 - Lock/unlock, remote reconnect, sleep/resume, Explorer restart, sign-in startup, multiple logins, keyboard and screen-reader use.
