@@ -12,16 +12,26 @@ Milliseconds ReminderScheduler::Interval(int minutes) {
     return std::chrono::duration_cast<Milliseconds>(std::chrono::minutes(minutes));
 }
 
-ReminderScheduler::ReminderScheduler(TimePoint now, Settings settings)
+ReminderScheduler::ReminderScheduler(TimePoint now, Settings settings, bool developerTestMode)
     : water_{settings.waterMinutes, Interval(settings.waterMinutes), settings.waterEnabled},
       movement_{settings.movementMinutes, Interval(settings.movementMinutes), settings.movementEnabled},
-      last_(now) {}
+      last_(now),
+      developerTestMode_(developerTestMode) {
+    RestartCountdowns();
+}
 
-bool ReminderScheduler::Update(Reminder& reminder, Milliseconds elapsed) {
+Milliseconds ReminderScheduler::EffectiveInterval(ReminderKind kind, int minutes) const {
+    if (developerTestMode_) {
+        return kind == ReminderKind::Water ? Milliseconds(30000) : Milliseconds(60000);
+    }
+    return Interval(minutes);
+}
+
+bool ReminderScheduler::Update(Reminder& reminder, Milliseconds elapsed, Milliseconds period) {
     if (!reminder.enabled) return false;
     if (elapsed >= reminder.remaining) {
         // One reminder maximum, even after a delayed timer callback.
-        reminder.remaining = Interval(reminder.intervalMinutes);
+        reminder.remaining = period;
         return true;
     }
     reminder.remaining -= elapsed;
@@ -48,12 +58,13 @@ DueReminders ReminderScheduler::Advance(TimePoint now) {
     last_ = now;
     if (!sessionActive_) return {};
 
-    return {Update(water_, elapsed), Update(movement_, elapsed)};
+    return {Update(water_, elapsed, EffectiveInterval(ReminderKind::Water, water_.intervalMinutes)),
+            Update(movement_, elapsed, EffectiveInterval(ReminderKind::Movement, movement_.intervalMinutes))};
 }
 
 void ReminderScheduler::RestartCountdowns() {
-    water_.remaining = Interval(water_.intervalMinutes);
-    movement_.remaining = Interval(movement_.intervalMinutes);
+    water_.remaining = EffectiveInterval(ReminderKind::Water, water_.intervalMinutes);
+    movement_.remaining = EffectiveInterval(ReminderKind::Movement, movement_.intervalMinutes);
 }
 
 void ReminderScheduler::SetSessionActive(bool active, TimePoint now) {
@@ -80,18 +91,18 @@ void ReminderScheduler::Resume(TimePoint now) {
 }
 
 void ReminderScheduler::SetInterval(ReminderKind kind, int minutes, TimePoint now) {
-    auto period = Interval(minutes);
+    Interval(minutes);  // Validate persisted employee preferences, even in developer mode.
     Advance(now);
     auto& reminder = kind == ReminderKind::Water ? water_ : movement_;
     reminder.intervalMinutes = minutes;
-    reminder.remaining = period;
+    reminder.remaining = EffectiveInterval(kind, minutes);
 }
 
 void ReminderScheduler::SetEnabled(ReminderKind kind, bool enabled, TimePoint now) {
     Advance(now);
     auto& reminder = kind == ReminderKind::Water ? water_ : movement_;
     reminder.enabled = enabled;
-    reminder.remaining = Interval(reminder.intervalMinutes);
+    reminder.remaining = EffectiveInterval(kind, reminder.intervalMinutes);
 }
 
 Settings ReminderScheduler::GetSettings() const {

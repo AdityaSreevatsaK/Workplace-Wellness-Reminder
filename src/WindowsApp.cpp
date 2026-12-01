@@ -15,6 +15,7 @@
 #include <shellapi.h>
 #include <wtsapi32.h>
 #include "ReminderScheduler.h"
+#include "ReminderIcons.h"
 
 #include <algorithm>
 #include <chrono>
@@ -40,6 +41,8 @@ constexpr UINT ID_PAUSE_15 = 315;
 constexpr UINT ID_PAUSE_30 = 330;
 constexpr UINT ID_RESUME = 340;
 constexpr UINT ID_TEST = 350;
+constexpr UINT ID_PREVIEW_WATER = 351;
+constexpr UINT ID_PREVIEW_MOVEMENT = 352;
 constexpr UINT ID_EXIT = 399;
 
 using wellness::Clock;
@@ -92,13 +95,17 @@ bool SaveSettings(const Settings& settings) {
 
 class App {
 public:
-    explicit App(Settings settings) : scheduler_(Clock::now(), settings) {}
+    explicit App(Settings settings, bool developerMode)
+        : scheduler_(Clock::now(), settings, developerMode),
+          developerMode_(developerMode) {}
     void SetWindow(HWND hwnd) { hwnd_ = hwnd; }
 
     bool Start() {
         // Lock detection is required, not an optional best-effort feature.
         if (!WTSRegisterSessionNotification(hwnd_, NOTIFY_FOR_THIS_SESSION)) return false;
         sessionRegistered_ = true;
+        waterIcon_ = wellness::CreateReminderIcon(ReminderKind::Water);
+        movementIcon_ = wellness::CreateReminderIcon(ReminderKind::Movement);
         if (!AddTrayIcon()) return false;
         RearmTimer();
         return true;
@@ -117,6 +124,14 @@ public:
         if (sessionRegistered_) {
             WTSUnRegisterSessionNotification(hwnd_);
             sessionRegistered_ = false;
+        }
+        if (waterIcon_) {
+            DestroyIcon(waterIcon_);
+            waterIcon_ = nullptr;
+        }
+        if (movementIcon_) {
+            DestroyIcon(movementIcon_);
+            movementIcon_ = nullptr;
         }
     }
 
@@ -151,13 +166,16 @@ public:
         if (timerId != kTimerId) return;
         const auto due = scheduler_.Advance(Clock::now());
         if (due.water && due.movement) {
-            ShowNotification(L"Time for a short break",
-                             L"Have some water, then stand up and stretch.");
+            ShowNotification(L"Hydration and movement break",
+                             L"Drink some water, then take a short walk or stretch.",
+                             ReminderKind::Movement);
         } else if (due.water) {
-            ShowNotification(L"Water break", L"A gentle reminder to drink some water.");
+            ShowNotification(L"Hydration reminder",
+                             L"Please take a short water break.", ReminderKind::Water);
         } else if (due.movement) {
-            ShowNotification(L"Movement break",
-                             L"Stand up, move around and stretch for a moment.");
+            ShowNotification(L"Movement reminder",
+                             L"Stand up, walk a little or stretch for 1-2 minutes.",
+                             ReminderKind::Movement);
         }
         RearmTimer();
     }
@@ -200,7 +218,17 @@ public:
                 break;
             case ID_TEST:
                 ShowNotification(L"Wellness reminders are ready",
-                                 L"This is a test notification. Windows settings may suppress it.");
+                                 L"Notifications appear when Windows permits them.",
+                                 ReminderKind::Water);
+                return;
+            case ID_PREVIEW_WATER:
+                ShowNotification(L"Hydration reminder",
+                                 L"Please take a short water break.", ReminderKind::Water);
+                return;
+            case ID_PREVIEW_MOVEMENT:
+                ShowNotification(L"Movement reminder",
+                                 L"Stand up, walk a little or stretch for 1-2 minutes.",
+                                 ReminderKind::Movement);
                 return;
             case ID_EXIT:
                 DestroyWindow(hwnd_);
@@ -227,7 +255,9 @@ private:
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         nid.uCallbackMessage = kTrayMessage;
         nid.hIcon = LoadIconW(nullptr, IDI_INFORMATION);
-        lstrcpynW(nid.szTip, L"Workplace Wellness Reminder",
+        lstrcpynW(nid.szTip,
+                  developerMode_ ? L"Wellness Reminder [TEST MODE: 30s / 60s]"
+                                 : L"Workplace Wellness Reminder",
                   static_cast<int>(ARRAYSIZE(nid.szTip)));
         if (!Shell_NotifyIconW(NIM_ADD, &nid)) return false;
         trayAdded_ = true;
@@ -236,7 +266,8 @@ private:
         return true;
     }
 
-    void ShowNotification(const wchar_t* title, const wchar_t* message) {
+    void ShowNotification(const wchar_t* title, const wchar_t* message,
+                          ReminderKind kind) {
         if (!trayAdded_ || locked_ || disconnected_ || suspended_ || scheduler_.IsPaused())
             return;
 
@@ -250,7 +281,10 @@ private:
         nid.hWnd = hwnd_;
         nid.uID = kTrayIconId;
         nid.uFlags = NIF_INFO;
-        nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+        const HICON icon = kind == ReminderKind::Water ? waterIcon_ : movementIcon_;
+        nid.dwInfoFlags = (icon ? NIIF_USER : NIIF_INFO) |
+                          NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+        nid.hBalloonIcon = icon;
         lstrcpynW(nid.szInfoTitle, title, static_cast<int>(ARRAYSIZE(nid.szInfoTitle)));
         lstrcpynW(nid.szInfo, message, static_cast<int>(ARRAYSIZE(nid.szInfo)));
         Shell_NotifyIconW(NIM_MODIFY, &nid);
@@ -301,18 +335,26 @@ private:
         add(moveMenu, MF_STRING | (s.movementMinutes == 90 ? MF_CHECKED : 0),
             ID_MOVEMENT_90, L"Every 90 minutes");
 
+        if (developerMode_) {
+            add(menu, MF_STRING | MF_GRAYED, 0, L"TEST MODE: water 30s, movement 60s");
+            add(menu, MF_SEPARATOR, 0, nullptr);
+        }
         add(menu, MF_STRING | (s.waterEnabled ? MF_CHECKED : 0),
             ID_WATER_ENABLE, L"Water reminders");
-        add(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(waterMenu), L"Water interval");
+        add(menu, MF_POPUP | (developerMode_ ? MF_GRAYED : 0),
+            reinterpret_cast<UINT_PTR>(waterMenu), L"Water interval");
         add(menu, MF_STRING | (s.movementEnabled ? MF_CHECKED : 0),
             ID_MOVEMENT_ENABLE, L"Movement reminders");
-        add(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(moveMenu), L"Movement interval");
+        add(menu, MF_POPUP | (developerMode_ ? MF_GRAYED : 0),
+            reinterpret_cast<UINT_PTR>(moveMenu), L"Movement interval");
         add(menu, MF_SEPARATOR, 0, nullptr);
         add(menu, MF_STRING, ID_PAUSE_15, L"Pause for 15 minutes");
         add(menu, MF_STRING, ID_PAUSE_30, L"Pause for 30 minutes");
         if (scheduler_.IsPaused()) add(menu, MF_STRING, ID_RESUME, L"Resume reminders");
         add(menu, MF_SEPARATOR, 0, nullptr);
         add(menu, MF_STRING, ID_TEST, L"Test notification");
+        add(menu, MF_STRING, ID_PREVIEW_WATER, L"Preview hydration reminder");
+        add(menu, MF_STRING, ID_PREVIEW_MOVEMENT, L"Preview movement reminder");
         add(menu, MF_STRING, ID_EXIT, L"Exit");
 
         POINT position{};
@@ -326,6 +368,9 @@ private:
 
     HWND hwnd_ = nullptr;
     ReminderScheduler scheduler_;
+    bool developerMode_ = false;
+    HICON waterIcon_ = nullptr;
+    HICON movementIcon_ = nullptr;
     bool trayAdded_ = false;
     bool sessionRegistered_ = false;
     bool locked_ = false;
@@ -389,7 +434,26 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
-    App app(LoadSettings());
+    int argumentCount = 0;
+    LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
+    if (!arguments) {
+        ReleaseMutex(mutex);
+        CloseHandle(mutex);
+        return 1;
+    }
+    const bool developerMode = argumentCount == 2 &&
+                               lstrcmpW(arguments[1], L"--dev-test") == 0;
+    const bool validArguments = argumentCount == 1 || developerMode;
+    LocalFree(arguments);
+    if (!validArguments) {
+        MessageBoxW(nullptr, L"Unsupported argument. Use --dev-test for short-interval testing.",
+                    L"Workplace Wellness Reminder", MB_OK | MB_ICONWARNING);
+        ReleaseMutex(mutex);
+        CloseHandle(mutex);
+        return 2;
+    }
+
+    App app(LoadSettings(), developerMode);
     g_app = &app;
     HWND hwnd = CreateWindowExW(0, kWindowClass, L"Workplace Wellness Reminder",
                                 WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);

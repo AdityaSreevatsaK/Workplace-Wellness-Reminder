@@ -84,6 +84,39 @@ int main() {
         CHECK(due.water && due.movement);
         CHECK(!s.Advance(start + 5min).water);
     }
+    // Accelerated developer mode, simulated in-process with no real waiting.
+    {
+        ReminderScheduler s(start, Settings{}, true);
+        CHECK(s.GetSettings().waterMinutes == 45);
+        CHECK(s.GetSettings().movementMinutes == 60);
+        CHECK(s.NextWakeDelay(start).value() == 30s);
+        CHECK(!s.Advance(start + 29999ms).water);
+        auto due = s.Advance(start + 30s);
+        CHECK(due.water && !due.movement);
+        CHECK(s.NextWakeDelay(start + 30s).value() == 30s);
+        due = s.Advance(start + 60s);
+        CHECK(due.water && due.movement);
+        CHECK(!s.Advance(start + 60s + 1ms).water);
+        s.SetSessionActive(false, start + 65s);
+        CHECK(!s.NextWakeDelay(start + 100min).has_value());
+        CHECK(!s.Advance(start + 100min).water);
+        s.SetSessionActive(true, start + 100min);
+        CHECK(!s.Advance(start + 100min + 24s).water);
+        CHECK(s.Advance(start + 100min + 25s).water);
+    }
+    {
+        ReminderScheduler s(start, Settings{}, true);
+        s.PauseFor(1min, start + 10s);
+        CHECK(!s.Advance(start + 1min).water);
+        CHECK(!s.Advance(start + 70s).water);
+        CHECK(!s.Advance(start + 99s).water);
+        CHECK(s.Advance(start + 100s).water);
+        s.SetInterval(ReminderKind::Water, 60, start + 100s);
+        CHECK(s.GetSettings().waterMinutes == 60);
+        CHECK(s.NextWakeDelay(start + 100s).value() == 30s);
+        s.SetEnabled(ReminderKind::Movement, false, start + 100s);
+        CHECK(!s.Advance(start + 160s).movement);
+    }
     std::cout << "All reminder scheduler tests passed.\n";
     return 0;
 }

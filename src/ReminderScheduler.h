@@ -27,7 +27,7 @@ struct DueReminders {
 // Missed reminders are never queued or replayed after lock, sleep or pause.
 class ReminderScheduler {
 public:
-    explicit ReminderScheduler(TimePoint now, Settings settings = {});
+    explicit ReminderScheduler(TimePoint now, Settings settings = {}, bool developerTestMode = false);
 
     DueReminders Advance(TimePoint now);
     void SetSessionActive(bool active, TimePoint now);
@@ -51,7 +51,8 @@ private:
     };
 
     static Milliseconds Interval(int minutes);
-    static bool Update(Reminder& reminder, Milliseconds elapsed);
+    static bool Update(Reminder& reminder, Milliseconds elapsed, Milliseconds period);
+    Milliseconds EffectiveInterval(ReminderKind kind, int minutes) const;
     void RestartCountdowns();
 
     Reminder water_;
@@ -60,6 +61,7 @@ private:
     TimePoint pausedUntil_{};
     bool sessionActive_ = true;
     bool paused_ = false;
+    bool developerTestMode_ = false;
 };
 
 }  // namespace wellness

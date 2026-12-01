@@ -1,4 +1,4 @@
-# Architecture decisions (MVP v0.1)
+# Architecture decisions (MVP v0.2)
 
 ## ADR-001: Native C++17 Win32 utility
 
@@ -39,3 +39,23 @@ Alternatives considered:
 - CI publishes an unsigned artefact for verification, never auto-installs on employee machines.
 - Per-user install/uninstall scripts are a reference implementation, not a managed release.
 - Signing, packaging, IT review, endpoint security, adoption and performance must be validated before organisation-wide use.
+
+## ADR-005: Developer test mode, not a configurable production interval
+
+**Status:** accepted for v0.2.
+
+- Launch with `--dev-test` for water reminders at 30 seconds and movement reminders at 60 seconds.
+- The scheduler's test profile is in-memory only; persisted user interval settings stay intact.
+- Visibly label the mode in the tray menu/tooltip and disable normal interval selection while it is active.
+- Simulated-clock unit tests verify long production intervals without sleeping for 45 or 60 minutes.
+- Do not include the flag in installed startup entries or IT-managed deployment.
+
+## ADR-006: Draw simple icons in memory
+
+**Status:** provisional until visual verification on Windows 11.
+
+- Native Shell_NotifyIconW notifications remain unchanged, using a water-glass glyph and walking-person glyph with different colours.
+- Two 32-pixel icons are rendered once at startup, without image assets, runtime dependencies or company branding.
+- Notification icon handling uses NIIF_USER when an icon is available and falls back to NIIF_INFO when not.
+- Actual appearance depends on the Windows notification implementation and must be checked on a target laptop.
+- Do not invent or transform an employer logo until its use is explicitly approved.

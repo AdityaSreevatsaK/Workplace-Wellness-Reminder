@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 if(POLICY CMP0091)
     cmake_policy(SET CMP0091 NEW)
 endif()
-project(WorkplaceWellnessReminder VERSION 0.1.0 LANGUAGES CXX)
+project(WorkplaceWellnessReminder VERSION 0.2.0 LANGUAGES CXX)
 
 # Static MSVC runtime avoids a separately deployed VC++ redistributable for the pilot.
 # Security fixes in that runtime require rebuilding and redistributing the executable.
@@ -30,8 +30,8 @@ if(BUILD_TESTING)
 endif()
 
 if(WIN32)
-    add_executable(WorkplaceWellnessReminder WIN32 src/WindowsApp.cpp)
-    target_link_libraries(WorkplaceWellnessReminder PRIVATE wellness_core shell32 user32 advapi32 wtsapi32)
+    add_executable(WorkplaceWellnessReminder WIN32 src/WindowsApp.cpp src/ReminderIcons.cpp)
+    target_link_libraries(WorkplaceWellnessReminder PRIVATE wellness_core shell32 user32 advapi32 wtsapi32 gdi32)
     if(MSVC)
         target_compile_options(WorkplaceWellnessReminder PRIVATE /W4 /WX /utf-8)
     else()

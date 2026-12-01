@@ -2,14 +2,16 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned MVP prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.2 prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
 - Water reminder every **45 active minutes** by default; movement reminder every **60 active minutes**.
 - One tray icon and native Windows notifications, without a large application window.
 - Adjustable water interval (30/45/60 minutes) and movement interval (45/60/90 minutes).
-- Pause for 15 or 30 minutes, resume, disable either reminder, and test notifications.
+- Pause for 15 or 30 minutes, resume, disable either reminder, and preview both notifications.
+- Distinct lightweight in-memory water-glass and walking-person notification icons (no artwork files).
+- Explicit developer-only short-interval mode for testing: water **30 seconds**, movement **60 seconds**. Normal preferences remain unchanged.
 - Countdown stops when the session locks/disconnects or the computer sleeps. No backlog on resume.
 - Honour Windows notification state, Do Not Disturb and presentation/full-screen activity.
 - Automatic sign-in startup only after approved per-user installation.
@@ -28,7 +30,20 @@ ctest --test-dir build -C Release --output-on-failure
 # build\Release\WorkplaceWellnessReminder.exe
 ```
 
-Run directly to test, then right-click the tray icon, which may be behind **Show hidden icons**. Choose **Test notification**. Notification appearance depends on Windows settings and enterprise policy.
+Run directly to test, then right-click the tray icon, which may be behind **Show hidden icons**. Choose **Test notification**, **Preview hydration reminder**, or **Preview movement reminder**. Notification appearance and per-reminder icon rendering depend on Windows settings and enterprise policy.
+
+### Verify 45/60-minute logic without waiting
+
+The scheduler is covered by simulated-clock tests, run in seconds via `ctest`. To check actual Windows notification timing quickly, launch the **v0.2** executable on an approved Windows 11 test machine in developer mode:
+
+```powershell
+# Exit any existing tray instance first: the app permits only one instance.
+.\WorkplaceWellnessReminder.exe --dev-test
+```
+
+The tray menu and tooltip will visibly display **TEST MODE: water 30s, movement 60s**. Test mode overrides timer periods only in memory, does not change the saved 45/60-minute defaults, and disables interval selection while active. Water and movement enable/disable choices remain available. Quit via the tray menu to end the test. Launch the same executable normally, without arguments, to restore regular intervals. Do **not** deploy with `--dev-test`.
+
+No automatic start-up is configured merely by launching an extracted executable. The per-user install script below registers sign-in startup only when explicitly run.
 
 A GitHub Actions workflow builds the Windows x64 executable and portable Linux tests and uploads an **unsigned** Windows artefact. It does not deploy software.
 
@@ -43,7 +58,7 @@ Scripts use the current user's profile and HKCU sign-in startup key. They are re
 
 ## Verification
 
-The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Windows native compilation, notification UX, installation, accessibility, sleep/lock behaviour, actual CPU and RAM use, binary size and battery impact still need target-device verification.**
+The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Windows native CI compilation and scheduler tests passed for v0.1; v0.2 build status must be checked on its own workflow run.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
 
 Suggested engineering targets, not measured facts: near-zero idle CPU and ideally under 10 MiB private working set. A local process-only sampler is in `deploy/Measure-Resources.ps1`.
 
@@ -55,4 +70,4 @@ Suggested engineering targets, not measured facts: near-zero idle CPU and ideall
 - [IT security review checklist](docs/IT_REVIEW.md)
 - [Agent guidance](AGENTS.md)
 
-**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services and organisation-wide deployment are outside v0.1. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
+**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment are outside v0.2. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.

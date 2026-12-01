@@ -1,6 +1,6 @@
 # Product requirements: Workplace Wellness Reminder
 
-**Version:** 0.1 MVP prototype. **Status:** implementation drafted; target Windows 11 verification pending.
+**Version:** 0.2 prototype. **Status:** implementation drafted; Windows 11 validation still in progress.
 
 ## Purpose
 
@@ -11,7 +11,9 @@ Help employees remember to drink water and move periodically without a dedicated
 - Windows 11 x64 first; macOS deferred.
 - Launch on user sign-in after approved installation, and run only in the interactive session.
 - Default reminders after 45 active minutes for water, 60 for movement.
-- System tray controls: 30/45/60-minute water intervals; 45/60/90-minute movement intervals; enable/disable; pause 15/30 minutes; resume; test and exit.
+- System tray controls: 30/45/60-minute water intervals; 45/60/90-minute movement intervals; enable/disable; pause 15/30 minutes; resume; preview both reminder types; test and exit.
+- Developer-only command-line test mode with 30-second water and 60-second movement timers; no persistent preference changes.
+- Concise, actionable notification content and small generic hydration and movement icons; no company branding or altered company logos.
 - Stop countdowns on session lock/disconnect/sleep; continue remaining active interval on unlock/reconnect/wake without a backlog.
 - Suppress notifications during presentations, full-screen, Windows Do Not Disturb or other OS-restricted states.
 - Use native notifications with no forced top-right positioning, network services, employee monitoring, analytics, AI or cloud storage.
@@ -36,4 +38,4 @@ Help employees remember to drink water and move periodically without a dedicated
 
 ## Deferred
 
-macOS; advanced working-hour schedules; updates; central management; calendar integration; bypassing presentation controls; tracking employee behaviour; leaderboard; employee data store; organisation-wide deployment.
+macOS; advanced working-hour schedules; updates; central management; calendar integration; company-logo animation/personification; bypassing presentation controls; tracking employee behaviour; leaderboard; employee data store; organisation-wide deployment.

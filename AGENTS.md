@@ -22,3 +22,9 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - Manually validate notification appearance, lock/unlock, sleep, first sign-in, tray usability, accessibility and uninstall on an approved Windows 11 test laptop.
 - Record actual RAM, CPU, installed size and startup measurements before any enterprise rollout.
 - Build artefacts are unsigned prototypes. No automated employee deployment.
+
+## Developer test mode
+
+- The only accepted optional launch argument is `--dev-test`. It accelerates notifications to 30/60 seconds without persisting those periods or changing the normal 45/60-minute defaults.
+- Keep unit tests on simulated monotonic time. Do not replace production intervals with short values.
+- Generic icons use a native in-memory drawing path; no company-logo or branding assets.

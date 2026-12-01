@@ -1,17 +1,18 @@
 # Test and verification record
 
-**Date:** 1 December 2026. **Version:** 0.1.0 unsigned source prototype.
+**Date:** 2 December 2026. **Version:** 0.2.0 unsigned source prototype.
 
 ## Verified locally in the development environment
 
-- Portable scheduler: CMake + GCC release build and CTest PASS.
+- Portable scheduler: v0.1 CMake + GCC release build and CTest PASS; v0.2 CI verification pending.
 - Clang debug build with AddressSanitizer and UndefinedBehaviourSanitizer, CTest PASS.
 - Tests cover 45/60-minute intervals, unlock/lock timing, paused/resumed countdowns, disabling reminders, custom intervals, backlog suppression and simultaneous events.
 
 ## Not verified
 
-- Windows x64 compilation/CI result (workflow added, must confirm the run).
-- Native Windows 11 notification presentation, quiet-mode and policy behaviour.
+- v0.1 Linux and Windows x64 CI builds/tests passed on [run #46713757347](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46713757347). v0.2 CI results must be verified independently.
+- v0.1 user screenshots show 1.7 MB Task Manager memory, 0% CPU at capture and one successful test notification after disabling Do Not Disturb. Neither long-running performance nor the short-interval mode has been measured yet.
+- v0.2 water/movement icon rendering, automatic notifications on short developer timers, quiet-mode and policy behaviour.
 - Lock/unlock, remote reconnect, sleep/resume, Explorer restart, sign-in startup, multiple logins, keyboard and screen-reader use.
 - Actual Windows process RAM, CPU, disk size, battery, handles, startup and uptime.
 - Antivirus/EDR policy, code signing, Windows installation/uninstallation and enterprise deployment.
@@ -20,8 +21,8 @@
 ## Windows acceptance steps
 
 1. Run Windows x64 CI compilation and CTest; download unsigned artefact only for an approved, isolated test machine.
-2. Launch executable, check one tray icon, right-click and select Test notification.
-3. Validate notifications in normal mode, Do Not Disturb, full-screen/presentation and system notification settings.
+2. Exit any existing tray instance, then start the new executable with `--dev-test`. Confirm the menu visibly says **TEST MODE: water 30s, movement 60s**. Verify both timers within a minute, and compare with separate preview actions and their icons.
+3. Launch normally without the test flag and validate 45/60-minute defaults remain saved. Check Do Not Disturb, full-screen/presentation and system notification settings.
 4. Test lock/unlock, sleep/resume, fast user switching, remote disconnect/reconnect and Explorer restart; verify no stale notifications.
 5. Test custom intervals, pause/resume, enable/disable, settings persistence and exit.
 6. Verify startup registration and complete uninstall on an approved test account.
