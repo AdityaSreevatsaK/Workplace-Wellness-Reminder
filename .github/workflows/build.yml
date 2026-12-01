@@ -47,8 +47,14 @@ jobs:
           if ($info.FileDescription -ne 'Workplace Wellness Reminder') {
             throw "Incorrect file description: $($info.FileDescription)"
           }
-          if ($info.ProductVersion -ne '0.3.1.0') {
-            throw "Incorrect product version: $($info.ProductVersion)"
+          $project = Get-Content 'CMakeLists.txt' -Raw
+          $versionMatch = [regex]::Match($project, 'project\(WorkplaceWellnessReminder VERSION (\d+\.\d+\.\d+) LANGUAGES')
+          if (-not $versionMatch.Success) {
+            throw 'Unable to extract the version from CMakeLists.txt'
+          }
+          $expectedVersion = "$($versionMatch.Groups[1].Value).0"
+          if ($info.ProductVersion -ne $expectedVersion) {
+            throw "Incorrect product version: $($info.ProductVersion), expected $expectedVersion"
           }
           $signature = Get-AuthenticodeSignature $binary
           if ($signature.Status -ne 'NotSigned') {
