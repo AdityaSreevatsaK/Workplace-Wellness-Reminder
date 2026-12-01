@@ -69,3 +69,13 @@ Alternatives considered:
 - Embed one explicit `asInvoker` Windows manifest, disabling the MSVC-generated duplicate.
 - Do not claim a legal or organisational publisher using `CompanyName` without approval. Only Authenticode signing can assert certificate-backed publisher identity, and it does not guarantee SmartScreen reputation.
 - Keep the utility offline, event-driven, single-process and IT-approval gated.
+
+## ADR-008: Approved pixel-art icon (v0.3.1)
+
+**Status:** accepted; automated binary integration and Windows visual verification required.
+
+- Replace the disliked programmatically drawn two-silhouette app identity with the approved pixel-art two-runner badge: a man and woman wearing formal trousers, shirts and ties.
+- Retain a compact 96-pixel, 48-colour, transparent palette representation of the approved icon as `assets/pixel-runners.palette.b64`. This is an optimised icon derivative, not the original full-resolution PNG.
+- Build a 16/32/48/256-pixel Windows ICO using a deterministic standard-library-only build tool. No runtime processing or additional dependencies.
+- Remove the obsolete procedural SVG and test the source checksum so it cannot silently revert.
+- Preserve distinct water and movement notification icons. Keep code signing and SmartScreen trust separate from visual design.

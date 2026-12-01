@@ -34,3 +34,11 @@
 - Windows VERSIONINFO, standard-user asInvoker manifest and tray identity added to source.
 - Linux icon format/determinism unit test and Windows embedded resource test introduced. **Do not mark these passed until the v0.3 CI run completes.**
 - Windows 11 visual tests, App properties, SmartScreen prompt, signing, sustained resource usage and enterprise approval still require target-device and IT checks.
+
+## v0.3.1 artwork replacement (pending build)
+
+- User explicitly approved the final pixel-art man/woman icon with formal trousers, shirts and ties.
+- New deterministic generator uses a compressed, transparent 96-pixel palette source derived from the approved artwork; the previous procedural SVG is deleted.
+- Automated source-checksum and Windows resource tests are in place. CI must pass before declaring the new binary verified.
+- The image is pixel-art and will necessarily lose some detail at a 16-pixel Windows tray size. Its real Windows 11 appearance remains to be checked.
+- This is an icon replacement only. No new SmartScreen trust, code signing, installation permission or employee deployment has been added.

@@ -28,3 +28,10 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - The only accepted optional launch argument is `--dev-test`. It accelerates notifications to 30/60 seconds without persisting those periods or changing the normal 45/60-minute defaults.
 - Keep unit tests on simulated monotonic time. Do not replace production intervals with short values.
 - Generic icons use a native in-memory drawing path; no company-logo or branding assets.
+
+## Approved app icon (v0.3.1)
+
+- The owner approved the **pixel-art** two-runner badge: man and woman in matching formal trousers, shirts and ties. Do not replace it with simplified silhouettes or vector-cartoon art.
+- Its compact authoritative source is `assets/pixel-runners.palette.b64`; `tools/generate_icon.py` generates the Windows ICO at build time.
+- CI checks a SHA-256 checksum of the source pixels in `tests/test_icon_asset.py`. Do not regenerate art without explicit owner direction.
+- Keep distinct water/movement reminder icons, no additional runtime dependencies and no employer logo.

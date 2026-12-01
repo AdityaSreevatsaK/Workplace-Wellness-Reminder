@@ -36,7 +36,7 @@ jobs:
           if ($info.FileDescription -ne 'Workplace Wellness Reminder') {
             throw "Incorrect file description: $($info.FileDescription)"
           }
-          if ($info.ProductVersion -ne '0.3.0.0') {
+          if ($info.ProductVersion -ne '0.3.1.0') {
             throw "Incorrect product version: $($info.ProductVersion)"
           }
           $signature = Get-AuthenticodeSignature $binary

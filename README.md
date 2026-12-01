@@ -2,7 +2,7 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned v0.3 engineering prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.3.1 engineering prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
@@ -11,7 +11,7 @@ A lightweight, offline-first **Windows 11** background utility for optional wate
 - Adjustable water interval (30/45/60 minutes) and movement interval (45/60/90 minutes).
 - Pause for 15 or 30 minutes, resume, disable either reminder, and preview both notifications.
 - Distinct lightweight in-memory water-glass and walking-person notification icons.
-- A dedicated two-runner application icon (Explorer/tray) embedded in the Windows executable, created deterministically at build time from Python standard-library code; the installed application requires no Python.
+- The approved **pixel-art man and woman running in matching shirts, ties and formal trousers** as the application icon (Explorer/tray). A compact 96-pixel palette source is embedded as 16/32/48/256-pixel icons using Python standard-library code at build time; the installed application requires no Python.
 - Windows file metadata and a standard-user `asInvoker` manifest. **These do not sign or establish SmartScreen reputation.**
 - Explicit developer-only short-interval mode for testing: water **30 seconds**, movement **60 seconds**. Normal preferences remain unchanged.
 - Countdown stops when the session locks/disconnects or the computer sleeps. No backlog on resume.
@@ -25,7 +25,7 @@ Native C++17, a hidden Win32 message window, a system-tray icon and an event-dri
 
 ### Windows build (Visual Studio 2022 C++ tools)
 
-A Python 3 interpreter is used **only while building** to generate `wellness.ico`. There is no Python, external image library or full desktop framework in the executable.
+A Python 3 interpreter is used **only while building** to convert the approved pixel-art source in `assets/pixel-runners.palette.b64` into `wellness.ico`. No additional image library or Python runtime is needed by the executable. This source is a reduced, palette-optimised icon rendition of the approved image.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -38,7 +38,7 @@ Run directly to test, then right-click the tray icon, which may be behind **Show
 
 ### Verify 45/60-minute logic without waiting
 
-The scheduler is covered by simulated-clock tests, run in seconds via `ctest`. To check actual Windows notification timing quickly, launch the **v0.2** executable on an approved Windows 11 test machine in developer mode:
+The scheduler is covered by simulated-clock tests, run in seconds via `ctest`. To check actual Windows notification timing quickly, launch the **v0.3.1** executable on an approved Windows 11 test machine in developer mode:
 
 ```powershell
 # Exit any existing tray instance first: the app permits only one instance.
@@ -62,7 +62,7 @@ Scripts use the current user's profile and HKCU sign-in startup key. They are re
 
 ## Verification
 
-The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 CI/resource-validation results must be checked on its own workflow run.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
+The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 CI icon validation is pending its new run.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
 
 Suggested engineering targets, not measured facts: near-zero idle CPU and ideally under 10 MiB private working set. A local process-only sampler is in `deploy/Measure-Resources.ps1`.
 
@@ -76,8 +76,12 @@ Suggested engineering targets, not measured facts: near-zero idle CPU and ideall
 - [Proposed IT/security release note](docs/IT_SECURITY_RELEASE_NOTE.md)
 - [Agent guidance](AGENTS.md)
 
-**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment are outside v0.3. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
+**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment are outside v0.3.1. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
 
 ### Publisher trust and SmartScreen
 
 The binary distributed by public CI is **unsigned** and may trigger a SmartScreen warning. Embedded version information, the icon, and an `asInvoker` manifest **do not** make it a trusted or approved application. Do not bypass security restrictions on managed laptops. Signing credentials, final packaging, endpoint controls and organisational rollout belong to an authorised IT release process. See [IT/security release note](docs/IT_SECURITY_RELEASE_NOTE.md).
+
+### Pixel-art icon provenance
+
+The current application identity was selected from artwork generated during the design discussion and explicitly approved by the product owner. Both runners wear formal trousers, shirts and ties. The source file is intentionally stored as a small palette sprite rather than a full-resolution screenshot, for a lean and deterministic binary. The previous procedural SVG is removed, and `tests/test_icon_asset.py` verifies the approved palette sprite's checksum. This is an icon-only update, not a redesign of the water/movement notification contents.

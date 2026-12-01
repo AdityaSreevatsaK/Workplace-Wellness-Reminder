@@ -1,4 +1,5 @@
 """Validate that the generated ICO is deterministic and contains every required image."""
+import hashlib
 import importlib.util
 import pathlib
 import struct
@@ -12,6 +13,21 @@ spec.loader.exec_module(icon)
 
 
 class IconTests(unittest.TestCase):
+    def test_approved_pixel_art_source(self):
+        width, palette, indices, alpha = icon.load_artwork()
+        self.assertEqual(width, 96)
+        self.assertEqual(len(palette), 48 * 3)
+        self.assertEqual(len(indices), width * width)
+        self.assertEqual(len(alpha), width * width)
+        self.assertGreater(sum(1 for value in alpha if value), 6000)
+        self.assertGreater(len(set(indices)), 40)
+        # Prevent accidental reintroduction of the obsolete procedural icon.
+        raw = (bytes([width, 48]) + palette + indices + alpha)
+        self.assertEqual(
+            hashlib.sha256(raw).hexdigest(),
+            "a0007551ac9eaedbfe0f96c928cfb45c967154e3a36005174d1fbf1e4deb388e",
+        )
+
     def test_sizes_and_png_signatures(self):
         data = icon.build_icon()
         self.assertEqual(data, icon.build_icon(), "output must be deterministic")
