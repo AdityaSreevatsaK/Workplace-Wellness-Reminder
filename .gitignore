@@ -1,0 +1,10 @@
+/build/
+/build-*/
+/.vs/
+/out/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.user
+wellness-resource-samples*.csv

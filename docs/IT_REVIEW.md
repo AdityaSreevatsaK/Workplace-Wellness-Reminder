@@ -1,0 +1,28 @@
+# IT and information-security review checklist
+
+**Status: not submitted, not approved.** Public repository holds generic prototype code only. It is not an employer-sponsored distribution channel.
+
+## Intended boundaries
+
+- Windows 11 x64 interactive per-user process; no service.
+- No elevation, network services, telemetry, user IDs, location access, activity tracking, cloud storage or employee monitoring.
+- Per-user registry keys for simple preferences and sign-in autostart.
+- Included PowerShell helpers are not a managed deployment mechanism.
+- CI artefacts are unsigned. No binaries should be distributed broadly without IT approval.
+
+## Review gate
+
+1. Check C++ source, build inputs, compiled binary, imports, hashes, runtime dependencies and static CRT patching.
+2. Decide code signing, EDR/allowlisting, approved software distribution, managed updates and rollback.
+3. Measure on Windows 11: idle CPU, private working set, handles, installed size, start time, battery impact.
+4. Validate notification UX, policies, accessibility, quiet-time behaviour, lock/suspend/reconnect and remote sessions.
+5. Verify per-user sign-in startup, opt-out, uninstall and support ownership.
+6. Establish a voluntary pilot with a clear feedback mechanism and no identifiable employee usage data.
+7. Approve only after these checks pass. This prototype makes no claim of enterprise suitability.
+
+## Known limitations
+
+- Legacy Shell_NotifyIconW information balloons may not provide acceptable Windows 11 notifications. A modern notification framework is a measured fallback, not an MVP dependency.
+- Scripts do not offer an atomic update or centrally managed rollback.
+- OS resource consumption and all device-level behaviour remain unmeasured.
+- The repository is public and must never contain employer/client material.

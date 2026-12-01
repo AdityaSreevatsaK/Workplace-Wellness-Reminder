@@ -1,0 +1,24 @@
+# Agent guidance
+
+This repository is a **generic Windows wellness reminder prototype**, not an authorised employer distribution channel.
+
+## Source of truth
+
+1. Review README.md, docs/PRD.md, docs/DECISIONS.md and docs/TEST_REPORT.md.
+2. Inspect the current C++ source, PowerShell scripts, tests and CI before changes.
+3. Default branch: master. Prefer one meaningful consolidated commit per cohesive change.
+
+## Guardrails
+
+- Keep the application local-only and low-overhead. No cloud service, telemetry, employee monitoring, network traffic, administrator privileges or privileged Windows service.
+- Never commit employer or client information, secrets, private pilot data or measurements that identify individuals.
+- Treat the repository as public. Do not claim IT approval, Windows compatibility, notification quality or measured performance without evidence.
+- Respect locked sessions, system sleep and Windows notification policies. Do not bypass presentation or Do Not Disturb modes.
+- Require a clear MVP justification and tests for new features.
+
+## Quality gates
+
+- Compile and run CTest on Linux CI, and compile the full Win32 application on Windows x64 CI.
+- Manually validate notification appearance, lock/unlock, sleep, first sign-in, tray usability, accessibility and uninstall on an approved Windows 11 test laptop.
+- Record actual RAM, CPU, installed size and startup measurements before any enterprise rollout.
+- Build artefacts are unsigned prototypes. No automated employee deployment.

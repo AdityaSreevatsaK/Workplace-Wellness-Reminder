@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.20)
+if(POLICY CMP0091)
+    cmake_policy(SET CMP0091 NEW)
+endif()
+project(WorkplaceWellnessReminder VERSION 0.1.0 LANGUAGES CXX)
+
+# Static MSVC runtime avoids a separately deployed VC++ redistributable for the pilot.
+# Security fixes in that runtime require rebuilding and redistributing the executable.
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(wellness_core STATIC src/ReminderScheduler.cpp)
+target_include_directories(wellness_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+if(MSVC)
+    target_compile_options(wellness_core PRIVATE /W4 /WX)
+else()
+    target_compile_options(wellness_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(scheduler_tests tests/scheduler_tests.cpp)
+    target_link_libraries(scheduler_tests PRIVATE wellness_core)
+    add_test(NAME reminder_scheduler COMMAND scheduler_tests)
+endif()
+
+if(WIN32)
+    add_executable(WorkplaceWellnessReminder WIN32 src/WindowsApp.cpp)
+    target_link_libraries(WorkplaceWellnessReminder PRIVATE wellness_core shell32 user32 advapi32 wtsapi32)
+    if(MSVC)
+        target_compile_options(WorkplaceWellnessReminder PRIVATE /W4 /WX /utf-8)
+    else()
+        target_compile_options(WorkplaceWellnessReminder PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    target_compile_definitions(WorkplaceWellnessReminder PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+endif()
