@@ -31,7 +31,7 @@ jobs:
       - name: Parse installer scripts
         shell: pwsh
         run: |
-          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1')
+          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1', 'deploy/Test-Install-Negative.ps1', 'deploy/Test-Process-CI.ps1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -61,6 +61,12 @@ jobs:
             throw "Unsigned prototype unexpectedly has signature status $($signature.Status)"
           }
           Get-FileHash -Path $binary -Algorithm SHA256 | Format-List
+      - name: Verify invalid install requests leave no startup entry
+        shell: pwsh
+        run: ./deploy/Test-Install-Negative.ps1
+      - name: Observe native process resources on Windows CI
+        shell: pwsh
+        run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 25
       - name: Verify install, startup and uninstall in isolated CI account
         shell: pwsh
         run: ./deploy/Test-Install-RoundTrip.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe

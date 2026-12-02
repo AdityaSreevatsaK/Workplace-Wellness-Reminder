@@ -61,3 +61,11 @@ The owner reported v0.3.2 notifications and accelerated developer-mode notificat
 A separate unsigned pilot artefact now bundles the EXE, install/uninstall scripts and instructions. The Windows workflow exercises a **silent** current-user installation, checks the copied executable SHA-256 and HKCU sign-in startup entry, then uninstalls and checks removal on an ephemeral GitHub Actions runner. The interactive confirmation dialogue, real sign-in startup, endpoint policy and SmartScreen behaviour remain unverified on the target laptop.
 
 Publisher identity and SmartScreen trust still require approved Authenticode signing; the file version metadata does not establish a verified publisher.
+
+## Additional autonomous checks: Windows CI (2 December 2026)
+
+New CI-only scripts run (a) an invalid-install-path test ensuring no startup registration is created and (b) a bounded, process-level resource observation of the **actual Win32 executable**, if the hosted Windows runner can keep its GUI/tray process alive. Measurements, if collected, appear in the GitHub Actions job summary, not in user-level telemetry or a public employee record.
+
+**Scope limits:** GitHub-hosted Windows runners may not expose an interactive desktop or notification area. If the executable exits or GUI startup cannot be established, the probe reports **NOT VERIFIED**, not PASS. Even a successful CI-runner process sample is not a Windows 11 laptop, battery, long-duration, lock/unlock, sign-in or notification-delivery test. The existing installation round-trip verifies a registration only, not an actual sign-in launch. The unsigned binary remains subject to SmartScreen and IT review.
+
+CI results must be confirmed in the corresponding run before checking either new test off.

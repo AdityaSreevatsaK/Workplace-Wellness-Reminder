@@ -73,6 +73,11 @@ For a running portable app, use **Status and diagnostics** in the tray to check 
 
 Scripts use the current user's profile and HKCU sign-in startup key. They are reference helpers, **not** an IT-managed deployment mechanism, signed installer or atomic updater.
 
+
+### Automated resource and negative-path checks
+
+The Windows workflow tests that a missing installer source is rejected without leaving a startup entry. It also **attempts** a 25-second resource observation of the actual application process on the hosted Windows runner. If the runner cannot provide a usable interactive desktop, the result is explicitly labelled **NOT VERIFIED**. Any recorded working-set, private-memory and CPU values are CI-only diagnostics, not a production laptop or battery benchmark. The report is in the GitHub Actions job summary; no user activity is logged.
+
 ## Verification
 
 The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 [Linux/Windows CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46729578060); v0.3.2 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46731623594).** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
