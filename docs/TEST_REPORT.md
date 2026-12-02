@@ -42,3 +42,12 @@ See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) and [IT_REVIEW.md](IT_REVIEW.md). All
 - Verify CI Actions are pinned and fork/PR builds cannot publish unsigned prototype packages.
 - Verify native Win32 app compiles with timer failure detection, Explorer tray retry and correct `TaskbarCreated` message guard. Desktop recovery is **not** simulated by CI.
 - Repeat all prior scheduler, sanitizer, static-analysis, install/upgrade/rollback and process-footprint tests.
+
+## Verified hardening run: 46825315320
+
+- **Windows and Linux jobs PASS** for commit `aa620fb7`.
+- Tests cover reminder scheduler, Windows icon/resources, Clang ASan/UBSan, MSVC static analysis, script syntax, full per-user install/uninstall, failed-upgrade rollback, unknown registry marker/preference preservation, modified-file refusal, and an independently supplied incorrect SHA-256.
+- PE image mitigation flags were all present: high-entropy ASLR, ASLR, DEP/NX, and Control Flow Guard.
+- Windows process observation: **45 samples, 92.5 seconds**; private bytes **1.542 MiB average**, **1.598 MiB maximum**, working set **8.129 MiB maximum**, sampled CPU **0% maximum** (coarse sampling), handles **142→142**, threads **4→1**. CI runner only, not a laptop/battery result.
+- Portable and pilot unsigned artefacts uploaded. No code signing or company deployment.
+- The pinned `actions/upload-artifact` v4 commit emitted a Node.js 20 deprecation warning, so a further change updates to the Node.js 24-based v7.0.2 release. That new revision must pass its own CI run.

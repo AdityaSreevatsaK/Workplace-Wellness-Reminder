@@ -69,3 +69,5 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - `-ExpectedSha256` is only useful against tampering when the expected digest was obtained from a **trusted independent source**. Never conflate it or BUILD-INFO.txt with Authenticode trust.
 - Build security mitigations (CFG/ASLR/DEP), immutable GitHub Action revisions and PR artefact restrictions are required automated gates.
 - See `docs/SECURITY_AUDIT_2026-12-02.md`. No pilot/distribution without IT approval.
+
+- Use a Node.js 24 supported, SHA-pinned upload-artifact release. Node.js 20 actions are deprecated on hosted runners. Pinning a moving major tag is not sufficient.

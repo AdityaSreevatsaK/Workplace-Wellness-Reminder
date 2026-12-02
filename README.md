@@ -120,3 +120,9 @@ An ephemeral Windows Server 2022 runner held the native process for **92.5 secon
 The 0.3.4 engineering candidate makes installer rollback and uninstallation less destructive, adds the optional `-ExpectedSha256` install parameter for an **independently verified** checksum, rejects reparse-point source/install paths, and preserves unknown registry preferences. The app detects failed Windows reminder timer creation rather than silently stopping, and retries tray-icon registration after a transient Explorer restart. The Windows build enables CFG, DEP and ASLR; GitHub Actions are pinned to immutable revisions. PR builds **do not upload prototype binaries**.
 
 **0.3.4 CI and Windows desktop verification must be checked independently.** These changes do not create code signing, publisher identity or organisational deployment approval. See [security audit](docs/SECURITY_AUDIT_2026-12-02.md).
+
+### v0.3.4 automated verification
+
+The v0.3.4 hardening changes passed [Windows/Linux CI run 46825315320](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46825315320): source tests, Clang sanitizers, MSVC static analysis, executable CFG/ASLR/DEP flags, negative install/hash checks, safe rollback, preservation of unknown data, and resource observation. Hosted Windows CI saw **45 samples over 92.5 seconds**, average private memory **1.542 MiB** (maximum **1.598 MiB**) and maximum working set **8.129 MiB**. These are not full-day laptop measurements.
+
+The older artefact upload action emitted a Node.js 20 deprecation warning. The workflow now pins the Node.js 24-based `actions/upload-artifact` v7.0.2; verify its own follow-up CI run before relying on the final package.

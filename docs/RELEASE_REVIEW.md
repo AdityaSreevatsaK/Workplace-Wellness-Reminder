@@ -54,3 +54,7 @@ An initial test exposed that an unconditional `New-Item -Force` may replace an e
 ## v0.3.4 follow-up audit
 
 Additional source review identified: uninstallation of unrecognised settings, missing Windows timer error checks, possible tray loss after a transient Explorer restart, insufficient executable hardening assertions and mutable CI Action tags. Source-level fixes and regression checks are included in the 0.3.4 candidate. They **do not** supersede 0.3.3 evidence until the new CI run is complete. See [security audit](SECURITY_AUDIT_2026-12-02.md). Real Windows 11 interactive and organisational gates remain.
+
+## Verified v0.3.4 code checks
+
+The hardening code and scripts passed [CI run 46825315320](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46825315320). This included C++ sanitizer/static-analysis checks, Windows PE security flags, installation rollback and unknown-data protection. A subsequent workflow-only follow-up updates artefact upload from deprecated Node.js 20 to a SHA-pinned Node.js 24 action; its run must also pass. The candidate remains unsigned, and Windows 11 interactive security/IT approval gates remain open.

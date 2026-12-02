@@ -42,3 +42,7 @@
 - [ ] Verify the approved endpoint policies and secure update/rollback strategy before voluntary pilot distribution.
 
 This document records observed source-level concerns and explicit implementation boundaries, not a security clearance.
+
+## Initial code-build verification and dependency follow-up
+
+[CI run 46825315320](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46825315320) passed all Windows/Linux hardening tests, including explicit CFG/DEP/ASLR mitigation checks and installer safety tests. The run detected a remaining Node.js 20 deprecation warning in the pinned v4 artefact upload action. The action was subsequently updated to an immutable SHA for official `actions/upload-artifact` **v7.0.2** (Node.js 24), preserving the default zipped artefact behaviour and retention settings. Verify the follow-up CI run before declaring the replacement action tested.
