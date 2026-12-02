@@ -21,11 +21,18 @@ function Read-Value([string]$key, [string]$name) {
     if ($null -eq $item) { return $null }
     return $item.$name
 }
+function Ensure-RegistryKey([string]$key) {
+    # New-Item -Force REPLACES an existing registry key and CLEARS its values.
+    # Never invoke it on an existing key, especially the shared HKCU Run key.
+    if (-not (Test-Path -LiteralPath $key)) {
+        New-Item -Path $key -Force -ErrorAction Stop | Out-Null
+    }
+}
 function Restore-Value([string]$key, [string]$name, $value) {
     if ($null -eq $value) {
         Remove-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
     } else {
-        New-Item -Path $key -Force | Out-Null
+        Ensure-RegistryKey $key
         New-ItemProperty -Path $key -Name $name -Value ([string]$value) -PropertyType String -Force -ErrorAction Stop | Out-Null
     }
 }
@@ -81,9 +88,9 @@ try {
     if ($env:GITHUB_ACTIONS -eq 'true' -and $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP -eq '1') {
         throw 'Deliberate CI-only injected rollback test.'
     }
-    New-Item -Path $runKey -Force | Out-Null
+    Ensure-RegistryKey $runKey
     New-ItemProperty -Path $runKey -Name $runName -Value $runValue -PropertyType String -Force -ErrorAction Stop | Out-Null
-    New-Item -Path $installKey -Force | Out-Null
+    Ensure-RegistryKey $installKey
     New-ItemProperty -Path $installKey -Name 'InstallPath' -Value $target -PropertyType String -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -Path $installKey -Name 'InstalledSha256' -Value $hash -PropertyType String -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -Path $installKey -Name 'Version' -Value $info.ProductVersion -PropertyType String -Force -ErrorAction Stop | Out-Null

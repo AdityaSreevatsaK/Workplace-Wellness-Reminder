@@ -17,6 +17,19 @@ $decoy = Join-Path $tempDir 'WorkplaceWellnessReminder.exe'
 $decoyProc = $null
 $ownProc = $null
 if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Expected clean test account' }
+$canaryName = 'WellnessCITestOtherStartup'
+$canaryValue = 'C:\Windows\System32\notepad.exe'
+if (Get-ItemProperty -Path $runKey -Name $canaryName -ErrorAction SilentlyContinue) {
+    throw 'Unrelated startup canary already exists.'
+}
+New-ItemProperty -Path $runKey -Name $canaryName -Value $canaryValue -PropertyType String -Force -ErrorAction Stop | Out-Null
+function Assert-Canary {
+    $actual = (Get-ItemProperty -Path $runKey -Name $canaryName -ErrorAction Stop).$canaryName
+    if ($actual -ne $canaryValue) {
+        throw 'Installer modified an unrelated startup registry entry.'
+    }
+}
+
 New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
 try {
     Copy-Item -LiteralPath $source -Destination $old
@@ -25,6 +38,7 @@ try {
     $newHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
     if ($oldHash -eq $newHash) { throw 'Upgrade fixture did not differ' }
     & $install -ExecutablePath $old -Quiet
+    Assert-Canary
     $oldRun = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder
     if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash) {
         throw 'Previous-version fixture did not install.'
@@ -45,10 +59,12 @@ try {
     $registryMatch = $actualRegistryHash -eq $oldHash
     $startupMatch = $actualStartup -eq $oldRun
     Write-Output "Rollback components: file=$fileMatch, ownership=$registryMatch, startup=$startupMatch"
+    Assert-Canary
     if (-not ($fileMatch -and $registryMatch -and $startupMatch)) {
         throw 'Rollback failed to preserve previous binary, record or startup.'
     }
     & $install -ExecutablePath $source -Quiet
+    Assert-Canary
     if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $newHash -or
         (Get-ItemProperty -Path $marker).InstalledSha256 -ne $newHash) {
         throw 'Upgrade did not replace and register expected executable.'
@@ -84,6 +100,7 @@ try {
         Write-Output 'Installed executable could not run on CI desktop; running-app refusal unverified.'
     }
     & $uninstall
+    Assert-Canary
     $decoyProc.Refresh()
     if ($decoyProc.HasExited) { throw 'Uninstaller terminated an unrelated process' }
     if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Uninstall incomplete' }
@@ -100,4 +117,5 @@ try {
         $decoyProc.Dispose()
     }
     Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $runKey -Name $canaryName -ErrorAction SilentlyContinue
 }
