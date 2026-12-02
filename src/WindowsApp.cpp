@@ -253,10 +253,12 @@ private:
         const HICON appIcon = LoadIconW(GetModuleHandleW(nullptr),
                                         MAKEINTRESOURCEW(IDI_WELLNESS_APP));
         nid.hIcon = appIcon ? appIcon : LoadIconW(nullptr, IDI_INFORMATION);
-        lstrcpynW(nid.szTip,
-                  developerMode_ ? L"Wellness Reminder [TEST MODE: 30s / 60s]"
-                                 : L"Workplace Wellness Reminder",
-                  static_cast<int>(ARRAYSIZE(nid.szTip)));
+        if (!lstrcpynW(nid.szTip,
+                        developerMode_ ? L"Wellness Reminder [TEST MODE: 30s / 60s]"
+                                       : L"Workplace Wellness Reminder",
+                        static_cast<int>(ARRAYSIZE(nid.szTip)))) {
+            return false;
+        }
         if (!Shell_NotifyIconW(NIM_ADD, &nid)) return false;
         trayAdded_ = true;
         nid.uVersion = NOTIFYICON_VERSION_4;
@@ -285,8 +287,10 @@ private:
         // Keep the approved pixel-art app icon in the tray and restore the
         // previously working standard Windows notification information icon.
         nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
-        lstrcpynW(nid.szInfoTitle, title, static_cast<int>(ARRAYSIZE(nid.szInfoTitle)));
-        lstrcpynW(nid.szInfo, message, static_cast<int>(ARRAYSIZE(nid.szInfo)));
+        if (!lstrcpynW(nid.szInfoTitle, title, static_cast<int>(ARRAYSIZE(nid.szInfoTitle))) ||
+            !lstrcpynW(nid.szInfo, message, static_cast<int>(ARRAYSIZE(nid.szInfo)))) {
+            return NotificationRequest::ShellRejected;
+        }
         return Shell_NotifyIconW(NIM_MODIFY, &nid)
                    ? NotificationRequest::Sent
                    : NotificationRequest::ShellRejected;
@@ -319,7 +323,9 @@ private:
     void ShowStatus() {
         wchar_t executable[MAX_PATH]{};
         if (!GetModuleFileNameW(nullptr, executable, MAX_PATH)) {
-            lstrcpynW(executable, L"(executable path unavailable)", MAX_PATH);
+            if (!lstrcpynW(executable, L"(executable path unavailable)", MAX_PATH)) {
+                executable[0] = L'\0';
+            }
         }
         QUERY_USER_NOTIFICATION_STATE state = QUNS_NOT_PRESENT;
         const HRESULT hr = SHQueryUserNotificationState(&state);

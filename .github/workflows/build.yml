@@ -35,7 +35,7 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure
       - name: MSVC static analysis
         run: |
-          cmake -S . -B build-analyze -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/analyze"
+          cmake -S . -B build-analyze -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/analyze /EHsc"
           cmake --build build-analyze --config Release --parallel
       - name: Verify direct PE imports (no networking DLLs)
         run: python tools/check_pe_imports.py build/Release/WorkplaceWellnessReminder.exe
