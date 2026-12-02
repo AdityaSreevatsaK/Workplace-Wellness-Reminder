@@ -47,3 +47,12 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - CI produces two distinct **unsigned** artefacts: portable EXE, and pilot package with scripts and guide. Neither is an organisation-approved installer.
 - Do not introduce execution-policy bypasses, embedded signing credentials or automatic employee deployment.
 - Test installation + HKCU startup + uninstall only in an isolated Windows CI runner; separately validate graphical confirmation on an approved interactive Windows 11 device.
+
+## v0.3.3 installation hardening and quality gates
+
+- The per-user install scripts now use a registry ownership marker, SHA-256 integrity checks, staged same-directory replacement and best-effort rollback. No Windows service or admin privileges.
+- The uninstaller **never terminates processes**. It refuses removal when the verified installed EXE is running, its hash is altered, or ownership cannot be established. Never use a process-name-only kill or recursive deletion of unknown files.
+- Prior pilot scripts did not create an ownership marker. Do not auto-adopt or overwrite legacy installations. Any migration must be explicit and IT reviewed.
+- Exercise failure/rollback, tampering, same-named unrelated processes, installation detection and uninstall in isolated Windows CI. Preserve `--dev-test` behaviour and the approved pixel-art icon.
+- CI imports/static-analysis checks are partial security evidence. Do not claim absence of network behaviour or vulnerability solely from static DLL imports; independent security review and endpoint testing remain outstanding.
+- Build artefacts are unsigned, with build SHA-256 and source commit in the pilot package. Signing and distribution are external approval gates.

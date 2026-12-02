@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 if(POLICY CMP0091)
     cmake_policy(SET CMP0091 NEW)
 endif()
-project(WorkplaceWellnessReminder VERSION 0.3.2 LANGUAGES CXX)
+project(WorkplaceWellnessReminder VERSION 0.3.3 LANGUAGES CXX)
 
 # Static MSVC runtime avoids a separately deployed VC++ redistributable for the pilot.
 # Security fixes in that runtime require rebuilding and redistributing the executable.

@@ -38,3 +38,11 @@ The script optionally displays a local installation confirmation after verifying
 ## Pilot packaging acceptance
 
 GitHub Actions may publish a separate **unsigned** optional pilot package alongside the portable executable. It is not a signed installer, does not grant permission to distribute it to employees, and must never circumvent PowerShell execution policies or SmartScreen. Windows CI may test copy/startup/uninstall using an ephemeral user context; this does not replace enterprise validation. Intune-managed deployment should operate non-interactively: any employee-facing notification or success acknowledgement must follow the organisation's approved software distribution experience rather than a blocking installer dialogue.
+
+## v0.3.3 candidate checks (pending first CI verification)
+
+- Per-user install/upgrade now stages copies, validates the source's product metadata and file hashes, records ownership and attempts rollback if a step fails.
+- Uninstallation requires a matching ownership marker and file hash, refuses running binaries and preserves unrelated same-name processes and unknown files. Older pilot installations require explicit IT-managed migration.
+- CI adds MSVC static analysis, Clang sanitizer tests, direct network DLL import inspection, invalid source/modified-file/rollback/upgrade checks, user-context detection and a longer process-footprint sample. None represents an endpoint-security audit.
+- Optional pilot package includes an unsigned executable, install/uninstall/detect scripts, instructions and BUILD-INFO.txt with version, source commit and SHA-256. This is **not** signed release evidence.
+- See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) for authorisation and acceptance gates.

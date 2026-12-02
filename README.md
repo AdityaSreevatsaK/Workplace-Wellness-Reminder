@@ -2,7 +2,7 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned v0.3.2 engineering prototype.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.3.3 hardening candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
@@ -54,9 +54,15 @@ A GitHub Actions workflow builds the Windows x64 executable and portable Linux t
 ### Which artefact to download?
 
 - `workplace-wellness-win-x64-unsigned`: portable executable only, no installation or installation confirmation.
-- `workplace-wellness-pilot-win-x64-unsigned`: executable plus `Install-CurrentUser.ps1`, `Uninstall-CurrentUser.ps1`, and `README-PILOT.md`. The installer prints a success confirmation and, in an interactive session, shows a dialogue.
+- `workplace-wellness-pilot-win-x64-unsigned`: executable plus `Install-CurrentUser.ps1`, `Uninstall-CurrentUser.ps1`, `Detect-CurrentUser.ps1`, `BUILD-INFO.txt`, and `README-PILOT.md`. The installer verifies file ownership/hash and attempts a success dialogue when interactive; it also includes safe upgrade rollback.
 
 The pilot package is **not** a signed MSI/MSIX installer or an approved IT-managed release. Windows CI also runs a silent install/startup/uninstall test on an ephemeral runner. It cannot verify the graphical confirmation itself.
+
+### Installation safety and startup (only after IT approval)
+
+The current-user scripts **do not terminate processes solely by filename**. They require an installer ownership record and matching SHA-256, refuse unknown or modified files, and stage upgrades for rollback on failure. Upgrading a legacy installation created by the pre-v0.3.3 scripts needs a controlled migration because it lacks the ownership marker. A separate detection script is provided for IT evaluation.
+
+[Engineering release review and remaining gates](docs/RELEASE_REVIEW.md)
 
 ### Installation confirmation and startup (only after IT approval)
 
@@ -71,16 +77,16 @@ For a running portable app, use **Status and diagnostics** in the tray to check 
 .\deploy\Uninstall-CurrentUser.ps1
 ```
 
-Scripts use the current user's profile and HKCU sign-in startup key. They are reference helpers, **not** an IT-managed deployment mechanism, signed installer or atomic updater.
+Scripts use the current user's profile and HKCU sign-in startup key. They are *reference helpers*, not signed, MSI/MSIX, or approved IT-managed deployment. The staged rollback does not guarantee recovery following abrupt power loss. The uninstaller refuses to delete a running or unrecognised application.
 
 
 ### Automated resource and negative-path checks
 
-The Windows workflow tests that a missing installer source is rejected without leaving a startup entry. It also **attempts** a 25-second resource observation of the actual application process on the hosted Windows runner. If the runner cannot provide a usable interactive desktop, the result is explicitly labelled **NOT VERIFIED**. Any recorded working-set, private-memory and CPU values are CI-only diagnostics, not a production laptop or battery benchmark. The report is in the GitHub Actions job summary; no user activity is logged.
+The Windows workflow tests that a missing installer source is rejected without leaving a startup entry. It also **attempts** a 90-second resource observation of the actual application process on the hosted Windows runner. If the runner cannot provide a usable interactive desktop, the result is explicitly labelled **NOT VERIFIED**. Any recorded working-set, private-memory and CPU values are CI-only diagnostics, not a production laptop or battery benchmark. The report is in the GitHub Actions job summary; no user activity is logged.
 
 ## Verification
 
-The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 [Linux/Windows CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46729578060); v0.3.2 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46731623594).** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
+The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 [Linux/Windows CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46729578060); v0.3.2 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46731623594). v0.3.3 static-analysis, upgrade/rollback, import and stress-test results remain pending its first CI run.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. Notification and accelerated-mode smoke tests were confirmed by the owner on Windows 11. Sign-in, installation dialog, accessibility, sleep/lock and battery behaviour still need target-device verification.
 
 Suggested engineering targets, not measured facts: near-zero idle CPU and ideally under 10 MiB private working set. A local process-only sampler is in `deploy/Measure-Resources.ps1`.
 
@@ -90,11 +96,12 @@ Suggested engineering targets, not measured facts: near-zero idle CPU and ideall
 - [Architecture and decisions](docs/DECISIONS.md)
 - [Test and verification status](docs/TEST_REPORT.md)
 - [IT security review checklist](docs/IT_REVIEW.md)
+- [Engineering candidate and IT review brief](docs/RELEASE_REVIEW.md)
 - [v0.3 engineering change plan and verification gates](docs/V0.3_ENGINEERING_PLAN.md)
 - [Proposed IT/security release note](docs/IT_SECURITY_RELEASE_NOTE.md)
 - [Agent guidance](AGENTS.md)
 
-**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment are outside v0.3.2. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
+**Boundaries:** macOS, automatic updates, presentation-mode overrides, employee tracking, backend services, company-specific branding and organisation-wide deployment remain outside the v0.3.3 candidate. Only approved, non-confidential observations should be used in career evidence. No user data or employee measures should be committed to this repository.
 
 ### Publisher trust and SmartScreen
 

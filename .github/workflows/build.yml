@@ -18,6 +18,11 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Verify reproducible icon generator
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Sanitised C++ tests (ASan + UBSan)
+        run: |
+          cmake -S . -B build-sanitized -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-sanitized --parallel
+          ctest --test-dir build-sanitized --output-on-failure
   windows-x64:
     runs-on: windows-2022
     steps:
@@ -28,10 +33,16 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: MSVC static analysis
+        run: |
+          cmake -S . -B build-analyze -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/analyze"
+          cmake --build build-analyze --config Release --parallel
+      - name: Verify direct PE imports (no networking DLLs)
+        run: python tools/check_pe_imports.py build/Release/WorkplaceWellnessReminder.exe
       - name: Parse installer scripts
         shell: pwsh
         run: |
-          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1', 'deploy/Test-Install-Negative.ps1', 'deploy/Test-Process-CI.ps1')
+          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1', 'deploy/Test-Install-Negative.ps1', 'deploy/Test-Process-CI.ps1', 'deploy/Test-Upgrade-Rollback.ps1', 'deploy/Detect-CurrentUser.ps1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -61,15 +72,18 @@ jobs:
             throw "Unsigned prototype unexpectedly has signature status $($signature.Status)"
           }
           Get-FileHash -Path $binary -Algorithm SHA256 | Format-List
-      - name: Verify invalid install requests leave no startup entry
+      - name: Verify invalid and unowned install requests
         shell: pwsh
-        run: ./deploy/Test-Install-Negative.ps1
+        run: ./deploy/Test-Install-Negative.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Observe native process resources on Windows CI
         shell: pwsh
-        run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 25
+        run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
       - name: Verify install, startup and uninstall in isolated CI account
         shell: pwsh
         run: ./deploy/Test-Install-RoundTrip.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+      - name: Verify upgrade rollback and unrelated-process safety
+        shell: pwsh
+        run: ./deploy/Test-Upgrade-Rollback.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Package optional unsigned pilot installer
         shell: pwsh
         run: |
@@ -79,7 +93,18 @@ jobs:
           Copy-Item 'deploy/Install-CurrentUser.ps1' "$target/Install-CurrentUser.ps1"
           Copy-Item 'deploy/Uninstall-CurrentUser.ps1' "$target/Uninstall-CurrentUser.ps1"
           Copy-Item 'deploy/README-PILOT.md' "$target/README-PILOT.md"
-          if ((Get-ChildItem -Path $target -File).Count -ne 4) { throw 'Incomplete pilot package' }
+          Copy-Item 'deploy/Detect-CurrentUser.ps1' "$target/Detect-CurrentUser.ps1"
+          $exe = "$target/WorkplaceWellnessReminder.exe"
+          $version = (Get-Item $exe).VersionInfo.ProductVersion
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          @(
+            "Product: Workplace Wellness Reminder",
+            "Version: $version",
+            "Source commit: $env:GITHUB_SHA",
+            "Executable SHA-256: $hash",
+            "Signature: unsigned prototype (NOT APPROVED for workplace distribution)"
+          ) | Set-Content "$target/BUILD-INFO.txt" -Encoding UTF8
+          if ((Get-ChildItem -Path $target -File).Count -ne 6) { throw 'Incomplete pilot package' }
       - name: Upload optional unsigned pilot installer
         uses: actions/upload-artifact@v4
         with:

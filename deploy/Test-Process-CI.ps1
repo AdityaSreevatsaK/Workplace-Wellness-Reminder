@@ -74,6 +74,10 @@ try {
     Summarise "- **Observed on CI only:** $($readings.Count) samples over $uptime seconds."
     Summarise "- Private bytes: average $([math]::Round($meanRam, 3)) MiB, maximum $maxRam MiB."
     Summarise "- Working set: maximum $maxWS MiB. CPU: maximum sampled $([math]::Round($maxCPU,4))% across logical processors."
+    $first = $readings[0]
+    $last = $readings[$readings.Count - 1]
+    Summarise "- Handles: $($first.Handles) to $($last.Handles); threads: $($first.Threads) to $($last.Threads)."
+    Summarise "- Change in private bytes: $([math]::Round($last.PrivateBytesMiB - $first.PrivateBytesMiB, 3)) MiB."
     Summarise '- Not a laptop, battery, notification, sign-in or endurance benchmark.'
 } finally {
     if ($proc) {

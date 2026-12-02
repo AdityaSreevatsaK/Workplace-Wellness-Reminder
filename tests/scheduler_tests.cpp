@@ -117,6 +117,43 @@ int main() {
         s.SetEnabled(ReminderKind::Movement, false, start + 100s);
         CHECK(!s.Advance(start + 160s).movement);
     }
+    // A delayed wake callback must not flood the notification area.
+    {
+        ReminderScheduler s(start, Settings{45, 60, true, true});
+        auto due = s.Advance(start + 48h);
+        CHECK(due.water && due.movement);
+        CHECK(!s.Advance(start + 48h + 1ms).water);
+        CHECK(!s.Advance(start + 48h + 1ms).movement);
+        CHECK(s.NextWakeDelay(start + 48h + 1ms).has_value());
+        CHECK(s.NextWakeDelay(start + 48h + 1ms).value() <= 45min);
+    }
+    // No notifications are due while the session is inactive or paused.
+    {
+        ReminderScheduler s(start, Settings{5, 5, true, true});
+        s.SetSessionActive(false, start + 4min);
+        CHECK(!s.Advance(start + 7h).water);
+        s.SetSessionActive(true, start + 7h);
+        CHECK(!s.Advance(start + 7h + 59s).water);
+        auto due = s.Advance(start + 7h + 1min);
+        CHECK(due.water && due.movement);
+        s.PauseFor(15min, start + 7h + 2min);
+        CHECK(!s.Advance(start + 7h + 16min).water);
+        CHECK(!s.Advance(start + 7h + 17min).water);
+        CHECK(s.Advance(start + 7h + 22min).water);
+    }
+    // Interval changes and enable/disable restore a complete fresh countdown.
+    {
+        ReminderScheduler s(start, Settings{30, 45, true, true});
+        CHECK(!s.Advance(start + 20min).water);
+        s.SetEnabled(ReminderKind::Water, false, start + 20min);
+        CHECK(!s.Advance(start + 100min).water);
+        s.SetEnabled(ReminderKind::Water, true, start + 100min);
+        CHECK(!s.Advance(start + 129min).water);
+        CHECK(s.Advance(start + 130min).water);
+        s.SetInterval(ReminderKind::Movement, 90, start + 130min);
+        CHECK(!s.Advance(start + 219min).movement);
+        CHECK(s.Advance(start + 220min).movement);
+    }
     std::cout << "All reminder scheduler tests passed.\n";
     return 0;
 }

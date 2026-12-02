@@ -1,6 +1,6 @@
 # Product requirements: Workplace Wellness Reminder
 
-**Version:** 0.2 prototype. **Status:** implementation drafted; Windows 11 validation still in progress.
+**Version:** 0.3.3 engineering hardening candidate. **Status:** no organisational deployment authorised; final user-device and IT reviews outstanding.
 
 ## Purpose
 

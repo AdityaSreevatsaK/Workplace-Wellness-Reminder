@@ -2,7 +2,7 @@
 
 **Document type:** Proposed review request, not an approval, deployment instruction or completed security assessment.  
 **Product:** Workplace Wellness Reminder, Windows 11 x64.  
-**Current baseline:** v0.2 unsigned prototype; v0.3 application identity/metadata is implemented in source; Windows CI and target-device verification are separate gates.  
+**Current baseline:** v0.3.3 unsigned engineering candidate (hardening CI initially pending). Code signing, publisher validation, managed installation and real Windows 11 acceptance remain separate IT/user-device gates.  
 **Repository:** Public, generic prototype only: https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder
 
 ## Purpose

@@ -1,26 +1,52 @@
-# Verify malformed installation requests do not create startup registrations.
-# This script runs only on an ephemeral Windows GitHub Actions runner.
+# Malformed request and unowned-file cases; isolated Windows CI only.
 [CmdletBinding()]
-param()
+param([Parameter(Mandatory=$true)] [string]$ExecutablePath)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
-    throw 'Negative-path installation test requires isolated Windows CI.'
+    throw 'Negative tests require isolated Windows GitHub Actions.'
 }
-$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$target = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
 $install = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
-if (Test-Path -LiteralPath $target) { throw 'Test requires a clean installation state' }
-$missingFile = Join-Path $env:RUNNER_TEMP 'this-file-does-not-exist.exe'
-if (Test-Path -LiteralPath $missingFile) { throw 'Negative fixture unexpectedly exists' }
-$failed = $false
+$uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
+$folder = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder'
+$dest = Join-Path $folder 'WorkplaceWellnessReminder.exe'
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
+if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Expected clean CI test account' }
+function Verify-NoRegistration {
+    if ((Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction SilentlyContinue) -or (Test-Path $marker)) {
+        throw 'Rejected install left registry records.'
+    }
+}
+function Expect-Rejected([scriptblock]$request) {
+    $failed = $false
+    try { & $request } catch { $failed = $true }
+    if (-not $failed) { throw 'Invalid request unexpectedly succeeded.' }
+}
+$missing = Join-Path $env:RUNNER_TEMP 'nonexistent-wellness.exe'
+if (Test-Path $missing) { throw 'Missing fixture path exists' }
+Expect-Rejected { & $install -ExecutablePath $missing -Quiet }
+Verify-NoRegistration
+$fake = Join-Path $env:RUNNER_TEMP 'not-wellness.exe'
 try {
-    & $install -ExecutablePath $missingFile -Quiet
-} catch {
-    $failed = $true
+    Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\ping.exe') -Destination $fake -Force
+    Expect-Rejected { & $install -ExecutablePath $fake -Quiet }
+    Verify-NoRegistration
+    if (Test-Path $dest) { throw 'Invalid installer source created executable.' }
+} finally {
+    Remove-Item -LiteralPath $fake -Force -ErrorAction SilentlyContinue
 }
-if (-not $failed) { throw 'Invalid source path was not rejected' }
-if ((Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction SilentlyContinue) -ne $null) {
-    throw 'Invalid install left startup registration'
+# Pre-existing unmanaged binary must not be overwritten or deleted.
+New-Item -Path $folder -ItemType Directory -Force | Out-Null
+try {
+    [IO.File]::WriteAllText($dest, 'UNOWNED TEST FILE')
+    Expect-Rejected { & $install -ExecutablePath $ExecutablePath -Quiet }
+    Expect-Rejected { & $uninstall }
+    if ([IO.File]::ReadAllText($dest) -ne 'UNOWNED TEST FILE') {
+        throw 'An unowned executable was modified or removed.'
+    }
+    Verify-NoRegistration
+} finally {
+    Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $folder -ErrorAction SilentlyContinue
 }
-if (Test-Path -LiteralPath $target) { throw 'Invalid install created a destination executable' }
-Write-Output 'Missing executable rejected without installation side effects.'
+Write-Output 'Verified missing/invalid source and unowned-file safety.'

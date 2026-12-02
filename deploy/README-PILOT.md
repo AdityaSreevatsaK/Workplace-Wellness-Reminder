@@ -1,53 +1,48 @@
-# Workplace Wellness Reminder: Optional Windows Pilot Package
+# Workplace Wellness Reminder: Optional Windows pilot package
 
-**Status: unsigned prototype, not approved for employee rollout.**
-Use only on a personally controlled or explicitly IT-approved Windows 11
-test device. Do not bypass SmartScreen, execution policies or endpoint security.
+**Unsigned prototype, NOT approved for employee rollout.** Use only a personally controlled or explicitly IT-approved Windows 11 test device. Do not bypass SmartScreen, PowerShell execution policy or endpoint protection.
 
-## Running versus installing
+## Contents
 
-- WorkplaceWellnessReminder.exe is the portable app. Running it directly does
-  not install anything, register startup or show installation confirmation.
-- Install-CurrentUser.ps1 installs in the current user's profile, registers
-  sign-in startup and confirms success after verifying both.
-- Uninstall-CurrentUser.ps1 removes that installation and startup entry.
+- WorkplaceWellnessReminder.exe: portable, native application. Double-clicking it **runs**, but does not install it or configure startup.
+- Install-CurrentUser.ps1: per-user install/upgrade with file hash validation, staged copy, rollback and a confirmation dialogue when run interactively.
+- Uninstall-CurrentUser.ps1: safe removal of verified installer-owned files. **Exit the running app using its tray menu first.** The script never terminates any processes.
+- Detect-CurrentUser.ps1: optional user-context IT deployment detection script.
+- BUILD-INFO.txt: build commit, executable version and SHA-256 to support verification. It does not provide publisher identity or a digital signature.
 
-## Optional installation (only with IT approval)
+## Reference installation (approved test account only)
 
-1. Extract this entire package into one folder.
-2. Open PowerShell as the intended user, without elevation, in that folder.
-3. If script execution is permitted by organisational policy, run:
+1. Exit any existing running instance from its tray menu.
+2. Extract the package into one folder.
+3. Open PowerShell *as the intended user*, without elevation.
+4. Only if permitted by IT execution policy, run:
 
        .\Install-CurrentUser.ps1 -ExecutablePath .\WorkplaceWellnessReminder.exe
 
-4. An interactive installer prints confirmation and shows a success dialog.
-5. Launch the installed app from the path in that dialog to use it now,
-   otherwise it will start at the next Windows sign-in.
+5. An interactive install verifies the copied file and sign-in registration, prints confirmation and attempts a single confirmation dialogue. Start the installed app manually now if desired; otherwise it launches on your **next sign-in**.
 
-For authorised IT automation, append -Quiet to suppress the success dialog.
-This does not sign the app or bypass enterprise security.
+For an approved non-interactive deployment use -Quiet. Neither mode launches the application during installation. Do not claim the confirmation will appear for service/SYSTEM-context installations.
 
-## Uninstallation
+## Safe upgrade and removal
 
-Close the running app from the system tray and run:
+Run the same installation command with a new approved executable. The installer refuses running binaries, mismatched ownership, altered files or conflicting startup registrations. It attempts to restore the previous version after any failed upgrade, but cannot guarantee recovery following sudden power loss.
+
+To remove the verified installation after exiting the tray app:
 
        .\Uninstall-CurrentUser.ps1
 
-Add -KeepPreferences to retain saved interval choices.
+Add -KeepPreferences if the user wants to retain their interval settings. Unrecognised files are never deleted recursively.
 
-## Troubleshooting
+**Legacy installs:** Earlier reference installers did not set the ownership marker. This installer deliberately refuses to overwrite those installs. Refer the case to IT for a controlled migration; do not force overwrite or delete unexpected files.
 
-- Unknown publisher: the binary is unsigned; product metadata is not signing.
-- If script execution is blocked, consult IT; do not bypass policy.
-- Only one instance can run. Exit the previous instance before starting new.
-- Right-click the tray icon and select Status and diagnostics for current
-  reminder mode and OS notification restrictions.
-- Normal intervals: 45-minute hydration, 60-minute movement.
-- Short test: launch the app with --dev-test for 30/60-second intervals while
-  no other instance is running.
+## Optional IT detection
 
-## Verification limits
+In the same user's 64-bit PowerShell context:
 
-CI exercises non-interactive install/startup/uninstall on an ephemeral Windows
-runner. It does not verify a visible confirmation dialog, SmartScreen behaviour,
-sign-in launch, or the enterprise rollout process.
+       .\Detect-CurrentUser.ps1 -ExpectedVersion 0.3.3.0
+
+Exit 0 **with stdout** indicates the requested version, hash, registered location and startup entry match. Exit 1 indicates absent/mismatch. Enterprise packaging and invocation settings require IT approval.
+
+## Limitations
+
+The files remain unsigned and may trigger SmartScreen. CI verifies installation logic in an isolated Windows runner, not visual confirmation, a real Windows logon, organisation-managed policies, energy use, or device-specific compatibility.

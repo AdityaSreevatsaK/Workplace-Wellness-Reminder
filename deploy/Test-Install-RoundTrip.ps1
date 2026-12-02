@@ -1,45 +1,45 @@
-# Smoke-test per-user installation on an ephemeral GitHub Actions runner only.
-# Verifies copy integrity, startup registration, and cleanup. No app launch.
+# Non-interactive lifecycle smoke test, restricted to ephemeral Windows CI.
 [CmdletBinding()]
-param(
-    [Parameter(Mandatory=$true)]
-    [string]$ExecutablePath
-)
+param([Parameter(Mandatory=$true)] [string]$ExecutablePath)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
-    throw 'Installation round-trip is restricted to an ephemeral Windows GitHub Actions runner.'
+    throw 'Install test requires an isolated Windows GitHub Actions runner.'
 }
-$installer = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
-$uninstaller = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
-$target = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
+$install = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
+$uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
+$dest = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$registration = 'WorkplaceWellnessReminder'
-$source = (Resolve-Path -LiteralPath $ExecutablePath -ErrorAction Stop).Path
-if ((Test-Path -LiteralPath $target) -or
-    ((Get-ItemProperty -Path $runKey -Name $registration -ErrorAction SilentlyContinue) -ne $null)) {
-    throw 'Refusing to overwrite an existing installation during CI smoke testing.'
-}
+$marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
+$source = (Resolve-Path -LiteralPath $ExecutablePath).Path
+if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Expected clean CI install state' }
 try {
-    & $installer -ExecutablePath $source -Quiet
-    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
-        throw 'The installer failed to copy the executable.'
+    & $install -ExecutablePath $source -Quiet
+    if (-not (Test-Path $dest -PathType Leaf)) { throw 'Install did not copy file' }
+    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $hash) {
+        throw 'Installed file hash mismatch'
     }
-    $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-    $installedHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
-    if ($sourceHash -ne $installedHash) {
-        throw 'Installed executable hash differs from source.'
+    $record = Get-ItemProperty -Path $marker -ErrorAction Stop
+    if ($record.InstalledSha256 -ne $hash -or $record.InstallPath -ne $dest) {
+        throw 'Missing installation ownership metadata'
     }
-    $startup = (Get-ItemProperty -Path $runKey -Name $registration -ErrorAction Stop).$registration
-    if ($startup -ne ('"' + $target + '"')) {
-        throw 'Sign-in startup entry is missing or incorrect.'
-    }
-    Write-Output 'Install, file hash and startup registration checks passed.'
+    $startup = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction Stop).WorkplaceWellnessReminder
+    if ($startup -ne ('"' + $dest + '"')) { throw 'Incorrect sign-in startup' }
+    $detect = Join-Path $PSScriptRoot 'Detect-CurrentUser.ps1'
+    $version = (Get-Item -LiteralPath $source).VersionInfo.ProductVersion
+    $PSNativeCommandUseErrorActionPreference = $false
+    & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -File $detect -ExpectedVersion $version | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Installed app detection returned not installed.' }
+    Write-Output 'Verified installation, SHA-256, ownership record and startup registration.'
+} finally {
+    if (Test-Path $marker) { & $uninstall }
 }
-finally {
-    & $uninstaller
+if ((Test-Path $dest) -or (Test-Path $marker) -or
+    (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction SilentlyContinue)) {
+    throw 'Uninstall left an executable, ownership record or startup entry.'
 }
-if ((Test-Path -LiteralPath $target) -or
-    ((Get-ItemProperty -Path $runKey -Name $registration -ErrorAction SilentlyContinue) -ne $null)) {
-    throw 'Uninstall left executable or startup registration behind.'
-}
-Write-Output 'Uninstall cleanup passed.'
+$detect = Join-Path $PSScriptRoot 'Detect-CurrentUser.ps1'
+$PSNativeCommandUseErrorActionPreference = $false
+& (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -File $detect | Out-Null
+if ($LASTEXITCODE -ne 1) { throw 'Deployment detection did not clear after uninstall.' }
+Write-Output 'Verified safe uninstallation and registry cleanup.'

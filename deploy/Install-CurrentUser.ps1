@@ -1,6 +1,5 @@
-# Pilot-only current-user helper. IT/security approval is required.
-# Run in the intended user's interactive context, never SYSTEM.
-# -Quiet suppresses graphical confirmation for controlled IT automation.
+# Per-user reference installer; only for specifically approved pilot testing.
+# Same-folder staged upgrade and fail-safe rollback. Never kills running processes.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
@@ -9,23 +8,116 @@ param(
     [switch]$Quiet
 )
 $ErrorActionPreference = 'Stop'
-$installDir = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder'
-$destination = Join-Path $installDir 'WorkplaceWellnessReminder.exe'
+$dir = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder'
+$dest = Join-Path $dir 'WorkplaceWellnessReminder.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$runName = 'WorkplaceWellnessReminder'
+$installKey = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
 $source = (Resolve-Path -LiteralPath $ExecutablePath).Path
-New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-if ([IO.Path]::GetFullPath($source) -ine [IO.Path]::GetFullPath($destination)) {
-    Copy-Item -LiteralPath $source -Destination $destination -Force -ErrorAction Stop
+$target = [IO.Path]::GetFullPath($dest)
+$runValue = '"' + $target + '"'
+function Read-Value([string]$key, [string]$name) {
+    $item = Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return $null }
+    return $item.$name
 }
-New-ItemProperty -Path $runKey -Name 'WorkplaceWellnessReminder' -PropertyType String -Value ('"' + $destination + '"') -Force -ErrorAction Stop | Out-Null
-if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) {
-    throw 'Installation failed: executable missing from destination.'
+function Restore-Value([string]$key, [string]$name, $value) {
+    if ($null -eq $value) {
+        Remove-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
+    } else {
+        New-Item -Path $key -Force | Out-Null
+        New-ItemProperty -Path $key -Name $name -Value ([string]$value) -PropertyType String -Force -ErrorAction Stop | Out-Null
+    }
 }
-$startup = (Get-ItemProperty -Path $runKey -Name 'WorkplaceWellnessReminder' -ErrorAction Stop).WorkplaceWellnessReminder
-if ($startup -ne ('"' + $destination + '"')) {
-    throw 'Installation failed: sign-in startup entry could not be verified.'
+function Assert-NotRunning([string]$path) {
+    foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'WorkplaceWellnessReminder.exe'" -ErrorAction Stop)) {
+        if ($process.ExecutablePath -and
+            [string]::Equals([IO.Path]::GetFullPath($process.ExecutablePath), $path, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Exit the installed application using its tray icon before updating.'
+        }
+    }
 }
-$message = "Installation completed for this user.`nThe app will start automatically at next sign-in.`nTo start now, open:`n$destination`nNotifications respect Windows Do Not Disturb and organisation policy."
+$info = (Get-Item -LiteralPath $source).VersionInfo
+if ($info.ProductName -ne 'Workplace Wellness Reminder' -or $info.OriginalFilename -ne 'WorkplaceWellnessReminder.exe') {
+    throw 'Source executable has an unexpected product identity.'
+}
+$fileExisted = Test-Path -LiteralPath $dest -PathType Leaf
+$oldMarker = Read-Value $installKey 'InstallPath'
+$oldHash = Read-Value $installKey 'InstalledSha256'
+$oldVersion = Read-Value $installKey 'Version'
+$oldRun = Read-Value $runKey $runName
+if ($oldMarker -and -not [string]::Equals($oldMarker, $target, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Installation ownership marker refers to another path.'
+}
+if ($fileExisted -and (-not $oldMarker -or -not $oldHash)) {
+    throw 'Unrecognised existing application. Refusing to overwrite unmanaged files.'
+}
+if ($oldRun -and $oldRun -ne $runValue) {
+    throw 'Existing startup entry refers to another path. Refusing to overwrite it.'
+}
+if ($fileExisted -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash)) {
+    throw 'Existing installed binary differs from its verified hash.'
+}
+if ($fileExisted) { Assert-NotRunning $target }
+$createdDir = -not (Test-Path -LiteralPath $dir)
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$stage = Join-Path $dir ('.wellness-stage-' + [guid]::NewGuid().ToString('N') + '.exe')
+$backup = Join-Path $dir ('.wellness-backup-' + [guid]::NewGuid().ToString('N') + '.exe')
+$oldMoved = $false
+$newInstalled = $false
+$ok = $false
+try {
+    Copy-Item -LiteralPath $source -Destination $stage -ErrorAction Stop
+    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    if ((Get-FileHash -LiteralPath $stage -Algorithm SHA256).Hash -ne $hash) {
+        throw 'Staged executable failed integrity check.'
+    }
+    if ($fileExisted) {
+        Move-Item -LiteralPath $dest -Destination $backup -ErrorAction Stop
+        $oldMoved = $true
+    }
+    Move-Item -LiteralPath $stage -Destination $dest -ErrorAction Stop
+    $newInstalled = $true
+    if ($env:GITHUB_ACTIONS -eq 'true' -and $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP -eq '1') {
+        throw 'Deliberate CI-only injected rollback test.'
+    }
+    New-Item -Path $runKey -Force | Out-Null
+    New-ItemProperty -Path $runKey -Name $runName -Value $runValue -PropertyType String -Force -ErrorAction Stop | Out-Null
+    New-Item -Path $installKey -Force | Out-Null
+    New-ItemProperty -Path $installKey -Name 'InstallPath' -Value $target -PropertyType String -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $installKey -Name 'InstalledSha256' -Value $hash -PropertyType String -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $installKey -Name 'Version' -Value $info.ProductVersion -PropertyType String -Force -ErrorAction Stop | Out-Null
+    if (-not (Test-Path -LiteralPath $dest -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $hash -or
+        (Read-Value $runKey $runName) -ne $runValue) {
+        throw 'Installation verification failed.'
+    }
+    $ok = $true
+} finally {
+    if ($ok) {
+        if ($oldMoved -and (Test-Path -LiteralPath $backup)) {
+            Remove-Item -LiteralPath $backup -Force -ErrorAction Stop
+        }
+    } else {
+        if ($newInstalled -and (Test-Path -LiteralPath $dest)) {
+            Remove-Item -LiteralPath $dest -Force -ErrorAction Stop
+        }
+        if ($oldMoved -and (Test-Path -LiteralPath $backup)) {
+            Move-Item -LiteralPath $backup -Destination $dest -ErrorAction Stop
+        }
+        Restore-Value $runKey $runName $oldRun
+        Restore-Value $installKey 'InstallPath' $oldMarker
+        Restore-Value $installKey 'InstalledSha256' $oldHash
+        Restore-Value $installKey 'Version' $oldVersion
+    }
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force -ErrorAction Stop }
+    if (-not $ok -and $createdDir -and (Test-Path -LiteralPath $dir)) {
+        Remove-Item -LiteralPath $dir -ErrorAction SilentlyContinue
+    }
+}
+$nl = [Environment]::NewLine
+$message = 'Installation verified: ' + $target + $nl + 'Starts at next Windows sign-in.' + $nl +
+           'The app will not start during installation. Windows notification and security policies still apply.'
 Write-Output $message
 if (-not $Quiet -and [Environment]::UserInteractive) {
     try {
@@ -35,6 +127,6 @@ if (-not $Quiet -and [Environment]::UserInteractive) {
             [System.Windows.Forms.MessageBoxButtons]::OK,
             [System.Windows.Forms.MessageBoxIcon]::Information)
     } catch {
-        Write-Warning 'Graphical confirmation unavailable; installation details were printed above.'
+        Write-Warning 'Graphical confirmation unavailable; installation details printed above.'
     }
 }

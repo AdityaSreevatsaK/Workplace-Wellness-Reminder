@@ -1,0 +1,95 @@
+# Exercise upgrades, fault-injected rollback, modified-file refusal and process scope.
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)] [string]$ExecutablePath)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
+    throw 'Upgrade tests require isolated Windows GitHub Actions.'
+}
+$install = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
+$uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
+$dest = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
+$source = (Resolve-Path -LiteralPath $ExecutablePath).Path
+$tempDir = Join-Path $env:RUNNER_TEMP ('wellness-install-ci-' + [guid]::NewGuid().ToString('N'))
+$old = Join-Path $tempDir 'previous.exe'
+$decoy = Join-Path $tempDir 'WorkplaceWellnessReminder.exe'
+$decoyProc = $null
+$ownProc = $null
+if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Expected clean test account' }
+New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+try {
+    Copy-Item -LiteralPath $source -Destination $old
+    [IO.File]::AppendAllText($old, 'CI previous-build fixture')
+    $oldHash = (Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash
+    $newHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    if ($oldHash -eq $newHash) { throw 'Upgrade fixture did not differ' }
+    & $install -ExecutablePath $old -Quiet
+    $oldRun = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder
+    if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash) {
+        throw 'Previous-version fixture did not install.'
+    }
+    $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP = '1'
+    $rejected = $false
+    try { & $install -ExecutablePath $source -Quiet }
+    catch { $rejected = $true }
+    finally { Remove-Item Env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP -ErrorAction SilentlyContinue }
+    if (-not $rejected) { throw 'Injected upgrade failure was not surfaced' }
+    if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash -or
+        (Get-ItemProperty -Path $marker).InstalledSha256 -ne $oldHash -or
+        (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder -ne $oldRun) {
+        throw 'Rollback failed to preserve previous binary, record or startup.'
+    }
+    & $install -ExecutablePath $source -Quiet
+    if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $newHash -or
+        (Get-ItemProperty -Path $marker).InstalledSha256 -ne $newHash) {
+        throw 'Upgrade did not replace and register expected executable.'
+    }
+    Write-Output 'Verified failure rollback and successful binary upgrade.'
+    # Refuse deleting externally changed installed file; preserve unrelated data.
+    [IO.File]::AppendAllText($dest, 'tamper-fixture')
+    $rejected = $false
+    try { & $uninstall } catch { $rejected = $true }
+    if (-not $rejected -or -not (Test-Path $dest)) {
+        throw 'Uninstaller did not reject a modified executable'
+    }
+    Copy-Item -LiteralPath $source -Destination $dest -Force
+    # Same-named unrelated process must not be killed.
+    Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\ping.exe') -Destination $decoy
+    $decoyProc = Start-Process -FilePath $decoy -ArgumentList '-t','127.0.0.1' -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    $decoyProc.Refresh()
+    if ($decoyProc.HasExited) { throw 'Unrelated decoy process failed to stay alive' }
+    # The installed binary itself must not be removed whilst running.
+    $ownProc = Start-Process -FilePath $dest -PassThru
+    Start-Sleep -Seconds 2
+    $ownProc.Refresh()
+    if (-not $ownProc.HasExited) {
+        $rejected = $false
+        try { & $uninstall } catch { $rejected = $true }
+        if (-not $rejected -or -not (Test-Path $dest)) {
+            throw 'Uninstaller failed to protect the running installed binary'
+        }
+        Stop-Process -Id $ownProc.Id -Force -ErrorAction Stop
+        $ownProc.WaitForExit(10000) | Out-Null
+    } else {
+        Write-Output 'Installed executable could not run on CI desktop; running-app refusal unverified.'
+    }
+    & $uninstall
+    $decoyProc.Refresh()
+    if ($decoyProc.HasExited) { throw 'Uninstaller terminated an unrelated process' }
+    if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Uninstall incomplete' }
+    Write-Output 'Verified modified-file refusal and preservation of unrelated same-name process.'
+} finally {
+    if ($ownProc) {
+        $ownProc.Refresh()
+        if (-not $ownProc.HasExited) { Stop-Process -Id $ownProc.Id -Force -ErrorAction SilentlyContinue }
+        $ownProc.Dispose()
+    }
+    if ($decoyProc) {
+        $decoyProc.Refresh()
+        if (-not $decoyProc.HasExited) { Stop-Process -Id $decoyProc.Id -Force -ErrorAction SilentlyContinue }
+        $decoyProc.Dispose()
+    }
+    Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+}
