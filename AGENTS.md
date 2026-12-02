@@ -82,3 +82,11 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - Installer ancestor reparse checks and optional signer thumbprint are **defence in depth** only. They do not eliminate TOCTOU or authenticate the unsigned installer scripts. Release packaging must be chosen and verified by IT.
 - Do not enable a signing secret in untrusted PR CI. Provenance attestation is not Authenticode signing. Never describe unsigned build artefacts as organisation-approved or safe to deploy.
 - Verify `docs/SECURITY_REMEDIATION.md` and `docs/TEST_REPORT.md` before declaring any issue closed. CodeQL, Windows-native ASan, PSScriptAnalyzer and provenance gates must actually pass.
+
+## Owner-approved water and movement reminder visuals (v0.3.6)
+
+- The latest pre-existing stretching-worker and water-glass/droplet pixel-art images are approved for the **notification icon**, separate from the two-runner app/tray icon. Do not create or substitute new artwork.
+- Source files: `assets/pixel-stretch.palette.b64`, `assets/pixel-water.palette.b64`. These are deterministic, compact pixel/alpha snapshots of the approved images. The Python standard-library icon generator creates embedded ICO resources at build time.
+- `src/WindowsApp.cpp` uses `NIIF_USER | NIIF_LARGE_ICON` and `hBalloonIcon`, and falls back to `NIIF_INFO` if necessary; live reminders and user-triggered previews share the same notification path.
+- Windows toast presentation is controlled by the OS. Never claim screenshot-level appearance from headless CI tests. Verify in an interactive Windows 11 session through the two existing preview-menu actions.
+- Simultaneous hydration+movement events intentionally keep the single combined information notification to avoid multiple disruptive alerts.

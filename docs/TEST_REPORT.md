@@ -67,3 +67,12 @@ See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) and [IT_REVIEW.md](IT_REVIEW.md). All
 
 These are **planned automated checks**, not signed-release or real-device proof.
 Consult the resulting Actions run and update observed outcomes afterwards.
+
+## v0.3.6 reminder-specific notification artwork
+
+- The owner-approved existing stretch and water illustrations are converted to compact, transparent pixel-art resources and embedded inside the EXE, not loaded at runtime from user files or URLs.
+- New Python regression test validates approved art pixel SHA-256 digests, deterministic ICO build and all 16/32/48/256 icon frames.
+- Windows resource regression verifies the separate `IDI_WELLNESS_WATER` and `IDI_WELLNESS_MOVEMENT` icon groups both provide 32px frames. The main app icon stays in place.
+- Both automatic alerts and tray-menu **Preview water/movement** actions use the corresponding icon resource. A combined reminder remains one default-information alert.
+- **Pending until this source's CI completes:** final compiler, Python resource tests, Windows native resource tests and relevant static security analysis.
+- **Not CI-verifiable:** whether Windows 11 actually displays each embedded image in the toast/banner rather than its own application identity. That needs a real unlocked desktop test. There is no change to security/signing or organisational deployment status.

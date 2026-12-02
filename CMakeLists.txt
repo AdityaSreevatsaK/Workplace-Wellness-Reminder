@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 if(POLICY CMP0091)
     cmake_policy(SET CMP0091 NEW)
 endif()
-project(WorkplaceWellnessReminder VERSION 0.3.5 LANGUAGES CXX)
+project(WorkplaceWellnessReminder VERSION 0.3.6 LANGUAGES CXX)
 
 # Static MSVC runtime avoids a separately deployed VC++ redistributable for the pilot.
 # Security fixes in that runtime require rebuilding and redistributing the executable.
@@ -33,8 +33,12 @@ if(WIN32)
     # Only a build-time Python dependency; the executable stays fully native.
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(WELLNESS_ICON "${CMAKE_CURRENT_BINARY_DIR}/generated/wellness.ico")
+    set(WELLNESS_WATER_ICON "${CMAKE_CURRENT_BINARY_DIR}/generated/reminder-water.ico")
+    set(WELLNESS_MOVEMENT_ICON "${CMAKE_CURRENT_BINARY_DIR}/generated/reminder-movement.ico")
     set(WELLNESS_RESOURCE "${CMAKE_CURRENT_BINARY_DIR}/generated/wellness.rc")
     file(TO_CMAKE_PATH "${WELLNESS_ICON}" WELLNESS_ICON_RESOURCE_PATH)
+    file(TO_CMAKE_PATH "${WELLNESS_WATER_ICON}" WELLNESS_WATER_ICON_RESOURCE_PATH)
+    file(TO_CMAKE_PATH "${WELLNESS_MOVEMENT_ICON}" WELLNESS_MOVEMENT_ICON_RESOURCE_PATH)
     file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/app.manifest" WELLNESS_MANIFEST_RESOURCE_PATH)
     configure_file(src/wellness.rc.in "${WELLNESS_RESOURCE}" @ONLY)
     add_custom_command(
@@ -47,11 +51,32 @@ if(WIN32)
         VERBATIM
     )
     add_custom_target(wellness_app_icon DEPENDS "${WELLNESS_ICON}")
-    set_source_files_properties("${WELLNESS_RESOURCE}" PROPERTIES OBJECT_DEPENDS "${WELLNESS_ICON}")
+    add_custom_command(
+        OUTPUT "${WELLNESS_WATER_ICON}" "${WELLNESS_MOVEMENT_ICON}"
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_reminder_icons.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/assets/pixel-water.palette.b64"
+                "${WELLNESS_WATER_ICON}"
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_reminder_icons.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/assets/pixel-stretch.palette.b64"
+                "${WELLNESS_MOVEMENT_ICON}"
+        DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_reminder_icons.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_icon.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/pixel-water.palette.b64"
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/pixel-stretch.palette.b64"
+        COMMENT "Embedding the approved water and movement reminder artwork"
+        VERBATIM
+    )
+    add_custom_target(wellness_reminder_icons
+        DEPENDS "${WELLNESS_WATER_ICON}" "${WELLNESS_MOVEMENT_ICON}")
+    set_source_files_properties("${WELLNESS_RESOURCE}" PROPERTIES OBJECT_DEPENDS
+        "${WELLNESS_ICON};${WELLNESS_WATER_ICON};${WELLNESS_MOVEMENT_ICON}")
     add_executable(WorkplaceWellnessReminder WIN32
         src/WindowsApp.cpp "${WELLNESS_RESOURCE}"
     )
-    add_dependencies(WorkplaceWellnessReminder wellness_app_icon)
+    add_dependencies(WorkplaceWellnessReminder wellness_app_icon wellness_reminder_icons)
     target_include_directories(WorkplaceWellnessReminder PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     # RC embeds the single standard-user manifest. Avoid duplicate MSVC manifest.
     if(MSVC)

@@ -137,3 +137,16 @@ The [security remediation tracker](docs/SECURITY_REMEDIATION.md) records fixes a
 - **Workplace distribution remains blocked** without IT-authorised signing, a managed deployment mechanism, branch/release protections, independent signed-package review, and clean Windows 11 device/VM acceptance.
 
 [Security remediation tracker](docs/SECURITY_REMEDIATION.md) · [IT release review](docs/RELEASE_REVIEW.md)
+
+### Reminder-specific notification illustrations (v0.3.6)
+
+The owner-approved **latest existing** pixel-art illustrations are now built into the Windows executable as separate `32px` and larger ICO resources. The artwork is **not newly generated**: the two supplied transparent images were cropped/resized to compact palette/alpha snapshots for native icons, with no network image loading or added runtime dependencies.
+
+- **Water:** the blue glass and droplet, on automatic hydration reminders and **Preview water reminder** in the tray menu.
+- **Movement:** the office worker stretching with one arm overhead, on automatic movement reminders and **Preview movement reminder**.
+- **Combined reminders:** retain one combined notification with the standard information icon, rather than duplicating alerts.
+- **Application/tray identity:** the original approved two-runner artwork remains unchanged.
+
+Windows supports a distinct custom balloon icon using `NIIF_USER` and `NOTIFYICONDATAW.hBalloonIcon`. The app falls back to `NIIF_INFO` when the resource is unavailable or Windows rejects the request. **Windows 10/11 notification surfaces may choose their own presentation**, so automated tests verify the embedded resources and notification wiring, not the actual appearance of a toast. Please use the existing tray-menu preview controls to verify the two images on an interactive Windows 11 desktop, with notifications permitted by OS settings.
+
+Source artwork is held in `assets/pixel-water.palette.b64` and `assets/pixel-stretch.palette.b64` and compiled into the EXE by `tools/generate_reminder_icons.py`. No image files are required alongside the application at runtime.

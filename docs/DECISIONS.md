@@ -88,3 +88,11 @@ Alternatives considered:
 - Existing short water/movement messages remain distinct. Avoid modern notification frameworks and any new runtime dependencies until justified by verified behaviour.
 - Expose **Status and diagnostics** only from the tray. Normal reminders stay non-modal and respect Windows quiet/presentation/lock restrictions. Do not promise the banner appeared merely because Shell_NotifyIcon returned success.
 - Per-user installer verifies startup registration and gives an explicit success confirmation when interactive, with a `-Quiet` option for authorised IT automation. Launching an extracted EXE remains portable, with no installation.
+
+## v0.3.6: Separate water and stretching reminder icons
+
+**Decision:** Incorporate the two already-approved, latest pixel-art graphics into Windows notification **balloon icon** resources. Do not replace the previously approved two-runner executable/tray icon.
+
+**Implementation:** Use `NOTIFYICONDATAW.hBalloonIcon` with `NIIF_USER | NIIF_LARGE_ICON` for water and movement. The same path services timed reminders and user-selected tray-menu previews; keep a stock information-icon fallback. Keep combined due events to a single notification to minimise disruption.
+
+**Constraints:** Build-time deterministic conversion only, no new runtime Python/PIL dependency, external image files, telemetry, network requests or elevation. Windows ultimately decides how its notification UI renders, so manual desktop verification is required.

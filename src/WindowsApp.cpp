@@ -52,6 +52,8 @@ constexpr UINT ID_STATUS = 353;
 constexpr UINT ID_EXIT = 399;
 
 enum class NotificationRequest { Sent, SessionInactive, WindowsRestricted, ShellRejected };
+// The tray retains the approved application badge. Only the balloon icon varies.
+enum class ReminderVisual { Standard, Water, Movement };
 
 using wellness::Clock;
 using wellness::ReminderKind;
@@ -173,10 +175,10 @@ public:
                              L"Drink some water, then take a short walk or stretch.");
         } else if (due.water) {
             ShowNotification(L"Hydration reminder",
-                             L"Please take a short water break.");
+                             L"Please take a short water break.", ReminderVisual::Water);
         } else if (due.movement) {
             ShowNotification(L"Movement reminder",
-                             L"Stand up, walk a little or stretch for 1-2 minutes.");
+                             L"Stand up, walk a little or stretch for 1-2 minutes.", ReminderVisual::Movement);
         }
         CheckReminderTimer();
     }
@@ -225,12 +227,12 @@ public:
             case ID_PREVIEW_WATER:
                 ReportTestResult(ShowNotification(
                     L"Hydration reminder",
-                    L"Please take a short water break."));
+                    L"Please take a short water break.", ReminderVisual::Water));
                 return;
             case ID_PREVIEW_MOVEMENT:
                 ReportTestResult(ShowNotification(
                     L"Movement reminder",
-                    L"Stand up, walk a little or stretch for 1-2 minutes."));
+                    L"Stand up, walk a little or stretch for 1-2 minutes.", ReminderVisual::Movement));
                 return;
             case ID_STATUS:
                 ShowStatus();
@@ -300,7 +302,8 @@ private:
     }
 
     // A successful request does not prove Windows displayed a banner.
-    NotificationRequest ShowNotification(const wchar_t* title, const wchar_t* message) {
+    NotificationRequest ShowNotification(const wchar_t* title, const wchar_t* message,
+                                         ReminderVisual visual = ReminderVisual::Standard) {
         if (!trayAdded_ || locked_ || disconnected_ || suspended_ ||
             scheduler_.IsPaused() || !scheduler_.IsSessionActive()) {
             return NotificationRequest::SessionInactive;
@@ -317,16 +320,35 @@ private:
         nid.hWnd = hwnd_;
         nid.uID = kTrayIconId;
         nid.uFlags = NIF_INFO;
-        // Keep the approved pixel-art app icon in the tray and restore the
-        // previously working standard Windows notification information icon.
+        // NIIF_USER + hBalloonIcon changes ONLY the notification icon. The
+        // original two-runner identity stays in the tray and EXE resources.
+        // Resource icons returned by LoadIconW are shared, process-lifetime
+        // handles and must not be destroyed. Windows still controls whether
+        // the visual is shown as requested.
         nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+        if (visual != ReminderVisual::Standard) {
+            const WORD iconId = visual == ReminderVisual::Water
+                ? IDI_WELLNESS_WATER : IDI_WELLNESS_MOVEMENT;
+            nid.hBalloonIcon = LoadIconW(GetModuleHandleW(nullptr),
+                                         MAKEINTRESOURCEW(iconId));
+            if (nid.hBalloonIcon) {
+                nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON |
+                                  NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+            }
+        }
         if (!lstrcpynW(nid.szInfoTitle, title, static_cast<int>(ARRAYSIZE(nid.szInfoTitle))) ||
             !lstrcpynW(nid.szInfo, message, static_cast<int>(ARRAYSIZE(nid.szInfo)))) {
             return NotificationRequest::ShellRejected;
         }
-        return Shell_NotifyIconW(NIM_MODIFY, &nid)
-                   ? NotificationRequest::Sent
-                   : NotificationRequest::ShellRejected;
+        if (Shell_NotifyIconW(NIM_MODIFY, &nid)) return NotificationRequest::Sent;
+        // Some Windows notification hosts reject a custom balloon icon.
+        // Retain the previously working stock icon as a safe fallback.
+        if (nid.hBalloonIcon) {
+            nid.hBalloonIcon = nullptr;
+            nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+            if (Shell_NotifyIconW(NIM_MODIFY, &nid)) return NotificationRequest::Sent;
+        }
+        return NotificationRequest::ShellRejected;
     }
 
     // Only explicit user-initiated tests can display diagnostic dialogues.

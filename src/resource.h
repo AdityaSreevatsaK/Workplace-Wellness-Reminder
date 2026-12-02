@@ -1,2 +1,4 @@
 #pragma once
 #define IDI_WELLNESS_APP 101
+#define IDI_WELLNESS_WATER 102
+#define IDI_WELLNESS_MOVEMENT 103
