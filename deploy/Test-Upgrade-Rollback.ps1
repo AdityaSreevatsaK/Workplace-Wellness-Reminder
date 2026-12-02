@@ -35,9 +35,14 @@ try {
     catch { $rejected = $true }
     finally { Remove-Item Env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP -ErrorAction SilentlyContinue }
     if (-not $rejected) { throw 'Injected upgrade failure was not surfaced' }
-    if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash -or
-        (Get-ItemProperty -Path $marker).InstalledSha256 -ne $oldHash -or
-        (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder -ne $oldRun) {
+    $actualFileHash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash
+    $actualRegistryHash = (Get-ItemProperty -Path $marker).InstalledSha256
+    $actualStartup = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder
+    $fileMatch = $actualFileHash -eq $oldHash
+    $registryMatch = $actualRegistryHash -eq $oldHash
+    $startupMatch = $actualStartup -eq $oldRun
+    Write-Output "Rollback components: file=$fileMatch, ownership=$registryMatch, startup=$startupMatch"
+    if (-not ($fileMatch -and $registryMatch -and $startupMatch)) {
         throw 'Rollback failed to preserve previous binary, record or startup.'
     }
     & $install -ExecutablePath $source -Quiet
