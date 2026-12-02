@@ -71,3 +71,5 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - See `docs/SECURITY_AUDIT_2026-12-02.md`. No pilot/distribution without IT approval.
 
 - Use a Node.js 24 supported, SHA-pinned upload-artifact release. Node.js 20 actions are deprecated on hosted runners. Pinning a moving major tag is not sufficient.
+
+- CI checkouts use the SHA-pinned Node.js 24-based checkout v7.0.1 and set `persist-credentials: false`; do not persist read-only tokens into untrusted build steps.
