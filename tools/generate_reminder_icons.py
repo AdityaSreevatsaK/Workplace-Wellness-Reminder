@@ -15,7 +15,7 @@ from generate_icon import SIZES, png_frame
 
 
 def load_artwork(source: Path):
-    compressed = base64.b64decode(source.read_text(encoding="ascii"), validate=True)
+    compressed = base64.b64decode(source.read_text(encoding="ascii").strip(), validate=True)
     if len(compressed) > 16_384:
         raise ValueError("Unexpectedly large compressed reminder art")
     raw = zlib.decompress(compressed)
