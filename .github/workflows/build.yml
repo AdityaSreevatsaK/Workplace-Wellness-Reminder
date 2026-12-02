@@ -89,10 +89,21 @@ jobs:
         shell: pwsh
         run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Build the full Win32 target with MSVC AddressSanitizer
+        shell: pwsh
         run: |
-          cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/fsanitize=address /Zi /EHsc" -DCMAKE_EXE_LINKER_FLAGS="/INCREMENTAL:NO"
+          cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/fsanitize=address /Zi /EHsc" -DCMAKE_EXE_LINKER_FLAGS="/INCREMENTAL:NO /DEBUG"
           cmake --build build-asan --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'ASan compilation failed.' }
+          # MSVC ASan links against a runtime DLL that is not in the default PATH.
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vsroot = (& $vswhere -latest -products '*' -property installationPath).Trim()
+          if (-not $vsroot) { throw 'Unable to locate Visual Studio.' }
+          $runtime = Get-ChildItem -Path (Join-Path $vsroot 'VC\Tools\MSVC') -Recurse -File -Filter 'clang_rt.asan_dynamic-x86_64.dll' -ErrorAction Stop | Select-Object -First 1
+          if (-not $runtime) { throw 'MSVC AddressSanitizer runtime DLL not found.' }
+          $env:PATH = "$($runtime.DirectoryName);$env:PATH"
+          $runtime.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           ctest --test-dir build-asan -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw 'Sanitised Windows tests failed.' }
       - name: Exercise sanitised Win32 executable
         shell: pwsh
         run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build-asan/Release/WorkplaceWellnessReminder.exe
