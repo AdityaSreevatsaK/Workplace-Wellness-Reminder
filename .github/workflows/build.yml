@@ -90,7 +90,7 @@ jobs:
         run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Build the full Win32 target with MSVC AddressSanitizer
         run: |
-          cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/fsanitize=address" -DCMAKE_EXE_LINKER_FLAGS="/INCREMENTAL:NO"
+          cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/fsanitize=address /Zi /EHsc" -DCMAKE_EXE_LINKER_FLAGS="/INCREMENTAL:NO"
           cmake --build build-asan --config Release --parallel
           ctest --test-dir build-asan -C Release --output-on-failure
       - name: Exercise sanitised Win32 executable
