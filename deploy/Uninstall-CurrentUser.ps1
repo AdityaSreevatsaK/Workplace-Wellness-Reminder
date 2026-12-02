@@ -9,6 +9,16 @@ $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runName = 'WorkplaceWellnessReminder'
 $settings = 'HKCU:\Software\WorkplaceWellnessReminder'
 $marker = Join-Path $settings 'Installation'
+function Assert-NotReparse([string]$path) {
+    if (Test-Path -LiteralPath $path) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Refusing to remove a reparse-point path: $path"
+        }
+    }
+}
+Assert-NotReparse $dir
+Assert-NotReparse $dest
 function Read-Value([string]$key, [string]$name) {
     $item = Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
     if ($null -eq $item) { return $null }
@@ -17,6 +27,17 @@ function Read-Value([string]$key, [string]$name) {
 $ownedPath = Read-Value $marker 'InstallPath'
 $ownedHash = Read-Value $marker 'InstalledSha256'
 $run = Read-Value $runKey $runName
+# The installation marker is managed by this utility, but unknown additions
+# could belong to a future version. Never erase them through recursive removal.
+$markerItem = Get-Item -LiteralPath $marker -ErrorAction SilentlyContinue
+if ($null -ne $markerItem) {
+    $known = @('InstallPath', 'InstalledSha256', 'Version')
+    $unknownValues = @($markerItem.GetValueNames() | Where-Object { $_ -notin $known })
+    $unknownSubKeys = @($markerItem.GetSubKeyNames())
+    if ($unknownValues.Count -gt 0 -or $unknownSubKeys.Count -gt 0) {
+        throw 'Installation record contains unrecognised data; manual review required.'
+    }
+}
 if (-not $ownedPath -or -not $ownedHash -or
     -not [string]::Equals($ownedPath, $dest, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'No matching installation ownership marker. No files were removed.'
@@ -39,9 +60,14 @@ foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'WorkplaceW
 }
 Remove-Item -LiteralPath $dest -Force -ErrorAction Stop
 if ($run) { Remove-ItemProperty -LiteralPath $runKey -Name $runName -ErrorAction Stop }
-Remove-Item -LiteralPath $marker -Recurse -Force -ErrorAction Stop
+Remove-Item -LiteralPath $marker -Force -ErrorAction Stop
 if (-not $KeepPreferences -and (Test-Path -LiteralPath $settings)) {
-    Remove-Item -LiteralPath $settings -Recurse -Force -ErrorAction Stop
+    # Delete only the preferences created by this version. Leave unknown
+    # settings/values/subkeys intact, rather than removing the whole subtree.
+    foreach ($name in @('WaterMinutes', 'MovementMinutes',
+                        'WaterEnabled', 'MovementEnabled')) {
+        Remove-ItemProperty -LiteralPath $settings -Name $name -ErrorAction SilentlyContinue
+    }
 }
 # This fails safely if the directory contains files not owned by the installer.
 Remove-Item -LiteralPath $dir -ErrorAction SilentlyContinue

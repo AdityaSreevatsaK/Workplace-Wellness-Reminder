@@ -8,6 +8,15 @@ import pathlib
 import struct
 import sys
 
+# PE DLL characteristic bits, verified for the final Windows EXE.
+# CFG requires /guard:cf on compiler+linker, ASLR and compatible Windows.
+REQUIRED_DLL_CHARACTERISTICS = {
+    "high-entropy ASLR": 0x0020,
+    "ASLR": 0x0040,
+    "DEP/NX": 0x0100,
+    "Control Flow Guard": 0x4000,
+}
+
 FORBIDDEN_DIRECT_IMPORTS = {
     "winhttp.dll", "wininet.dll", "ws2_32.dll", "mswsock.dll",
     "urlmon.dll", "libcurl.dll",
@@ -63,15 +72,34 @@ def imports(binary: bytes) -> list[str]:
     return sorted(set(names))
 
 
+def security_flags(binary: bytes) -> dict[str, bool]:
+    if binary[:2] != b"MZ" or len(binary) < 256:
+        raise ValueError("Not a PE executable")
+    pe_offset = struct.unpack_from("<I", binary, 0x3C)[0]
+    if binary[pe_offset:pe_offset + 4] != b"PE\x00\x00":
+        raise ValueError("Missing PE signature")
+    optional = pe_offset + 24
+    if struct.unpack_from("<H", binary, optional)[0] != 0x20B:
+        raise ValueError("Expected PE32+ binary")
+    dll_flags = struct.unpack_from("<H", binary, optional + 70)[0]
+    return {name: bool(dll_flags & bit) for name, bit in REQUIRED_DLL_CHARACTERISTICS.items()}
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: check_pe_imports.py <Windows executable>")
-    libraries = imports(pathlib.Path(sys.argv[1]).read_bytes())
+    binary = pathlib.Path(sys.argv[1]).read_bytes()
+    libraries = imports(binary)
     print("Direct DLL imports:", ", ".join(libraries) or "(none)")
     bad = sorted(set(libraries) & FORBIDDEN_DIRECT_IMPORTS)
     if bad:
         raise SystemExit("Forbidden direct networking DLL imports: " + ", ".join(bad))
     print("Direct network-import check passed; dynamic calls remain outside this check.")
+    mitigations = security_flags(binary)
+    print("Windows PE mitigations:", mitigations)
+    missing = [name for name, enabled in mitigations.items() if not enabled]
+    if missing:
+        raise SystemExit("Missing Windows security mitigations: " + ", ".join(missing))
 
 
 if __name__ == "__main__":

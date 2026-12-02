@@ -9,7 +9,7 @@ jobs:
   core-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.3
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -26,7 +26,7 @@ jobs:
   windows-x64:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v6.0.3
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Configure
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
@@ -106,14 +106,16 @@ jobs:
           ) | Set-Content "$target/BUILD-INFO.txt" -Encoding UTF8
           if ((Get-ChildItem -Path $target -File).Count -ne 6) { throw 'Incomplete pilot package' }
       - name: Upload optional unsigned pilot installer
-        uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: workplace-wellness-pilot-win-x64-unsigned
           path: build/pilot-package/
           if-no-files-found: error
           retention-days: 7
       - name: Upload unsigned pilot binary
-        uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: workplace-wellness-win-x64-unsigned
           path: build/Release/WorkplaceWellnessReminder.exe

@@ -33,3 +33,12 @@ The initial rollback regression exposed a PowerShell registry-write defect: `New
 - Microsoft Defender/EDR/App Control, certificate signing, verified publisher reputation, company ownership and deployment approval.
 
 See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) and [IT_REVIEW.md](IT_REVIEW.md). All automated results must be grounded in an actual successful CI run; a green compilation alone does not verify Windows UI behaviour.
+
+## v0.3.4 additional tests (pending their own CI run)
+
+- Verify SHA-256 mismatch is rejected **before** install side effects.
+- Verify uninstallation refuses unknown marker fields, preserves unknown user preferences and clears only the four known preference values.
+- Verify Windows PE security flags for CFG, high-entropy ASLR, ASLR and DEP/NX. This verifies metadata/compilation, not exploit immunity.
+- Verify CI Actions are pinned and fork/PR builds cannot publish unsigned prototype packages.
+- Verify native Win32 app compiles with timer failure detection, Explorer tray retry and correct `TaskbarCreated` message guard. Desktop recovery is **not** simulated by CI.
+- Repeat all prior scheduler, sanitizer, static-analysis, install/upgrade/rollback and process-footprint tests.

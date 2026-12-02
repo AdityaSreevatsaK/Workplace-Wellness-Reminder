@@ -10,6 +10,7 @@ $uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
 $dest = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
+$settings = 'HKCU:\Software\WorkplaceWellnessReminder'
 $source = (Resolve-Path -LiteralPath $ExecutablePath).Path
 $tempDir = Join-Path $env:RUNNER_TEMP ('wellness-install-ci-' + [guid]::NewGuid().ToString('N'))
 $old = Join-Path $tempDir 'previous.exe'
@@ -70,6 +71,16 @@ try {
         throw 'Upgrade did not replace and register expected executable.'
     }
     Write-Output 'Verified failure rollback and successful binary upgrade.'
+    # Reject removal when the current or a future version owns unknown marker data.
+    New-ItemProperty -Path $marker -Name FutureInstallField -Value 'PRESERVE' -Force | Out-Null
+    $rejected = $false
+    try { & $uninstall } catch { $rejected = $true }
+    if (-not $rejected -or -not (Test-Path $dest)) {
+        throw 'Uninstaller modified an unrecognised installation record'
+    }
+    Remove-ItemProperty -Path $marker -Name FutureInstallField -ErrorAction Stop
+    # An unknown preference is not ours to delete.
+    New-ItemProperty -Path $settings -Name FuturePreference -Value 'PRESERVE' -Force | Out-Null
     # Refuse deleting externally changed installed file; preserve unrelated data.
     [IO.File]::AppendAllText($dest, 'tamper-fixture')
     $rejected = $false
@@ -101,6 +112,11 @@ try {
     }
     & $uninstall
     Assert-Canary
+    $futureValue = (Get-ItemProperty -Path $settings -Name FuturePreference).FuturePreference
+    if ($futureValue -ne 'PRESERVE') { throw 'Uninstaller removed an unknown preference' }
+    if ((Get-ItemProperty -Path $settings -Name WaterMinutes -ErrorAction SilentlyContinue)) {
+        throw 'Uninstall left known reminder settings behind'
+    }
     $decoyProc.Refresh()
     if ($decoyProc.HasExited) { throw 'Uninstaller terminated an unrelated process' }
     if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Uninstall incomplete' }
@@ -118,4 +134,5 @@ try {
     }
     Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path $runKey -Name $canaryName -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $settings -Name FuturePreference -ErrorAction SilentlyContinue
 }

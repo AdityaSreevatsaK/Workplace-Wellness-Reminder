@@ -26,6 +26,9 @@ $missing = Join-Path $env:RUNNER_TEMP 'nonexistent-wellness.exe'
 if (Test-Path $missing) { throw 'Missing fixture path exists' }
 Expect-Rejected { & $install -ExecutablePath $missing -Quiet }
 Verify-NoRegistration
+# A caller with an independently verified hash must reject mismatched content.
+Expect-Rejected { & $install -ExecutablePath $ExecutablePath -ExpectedSha256 ('0' * 64) -Quiet }
+Verify-NoRegistration
 $fake = Join-Path $env:RUNNER_TEMP 'not-wellness.exe'
 try {
     Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\ping.exe') -Destination $fake -Force

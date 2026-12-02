@@ -13,7 +13,8 @@ $marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
 $source = (Resolve-Path -LiteralPath $ExecutablePath).Path
 if ((Test-Path $dest) -or (Test-Path $marker)) { throw 'Expected clean CI install state' }
 try {
-    & $install -ExecutablePath $source -Quiet
+    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    & $install -ExecutablePath $source -ExpectedSha256 $hash -Quiet
     if (-not (Test-Path $dest -PathType Leaf)) { throw 'Install did not copy file' }
     $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
     if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $hash) {

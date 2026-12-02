@@ -1,6 +1,6 @@
 # Engineering Release Candidate: IT review brief
 
-**Candidate:** v0.3.3 (unsigned; CI verified, interactive-device validation pending).  
+**Candidate:** v0.3.4 security-hardening candidate (unsigned; new CI verification pending). v0.3.3 remains the last fully tested baseline.  
 **Repository:** public generic prototype. No organisational sponsorship or deployment approval is implied.
 
 ## Product and intended benefit
@@ -50,3 +50,7 @@ An offline, standard-user Windows 11 notification-area utility with periodic wat
 ## Corrected installer regression
 
 An initial test exposed that an unconditional `New-Item -Force` may replace an existing HKCU registry key and erase unrelated values. The installer now ensures keys exist **without recreating existing keys**. Tests explicitly preserve another application's Run entry across installation, rollback and uninstall. The fix was verified on the hosted Windows runner, not on employee devices.
+
+## v0.3.4 follow-up audit
+
+Additional source review identified: uninstallation of unrecognised settings, missing Windows timer error checks, possible tray loss after a transient Explorer restart, insufficient executable hardening assertions and mutable CI Action tags. Source-level fixes and regression checks are included in the 0.3.4 candidate. They **do not** supersede 0.3.3 evidence until the new CI run is complete. See [security audit](SECURITY_AUDIT_2026-12-02.md). Real Windows 11 interactive and organisational gates remain.

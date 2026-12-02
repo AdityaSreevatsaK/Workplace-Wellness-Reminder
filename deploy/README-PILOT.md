@@ -19,6 +19,8 @@
 
        .\Install-CurrentUser.ps1 -ExecutablePath .\WorkplaceWellnessReminder.exe
 
+If your IT team supplies an independently verified executable SHA-256, also pass `-ExpectedSha256 <64-digit hash>`. A digest copied from the *same unsigned package* does not independently establish trust.
+
 5. An interactive install verifies the copied file and sign-in registration, prints confirmation and attempts a single confirmation dialogue. Start the installed app manually now if desired; otherwise it launches on your **next sign-in**.
 
 For an approved non-interactive deployment use -Quiet. Neither mode launches the application during installation. Do not claim the confirmation will appear for service/SYSTEM-context installations.
@@ -46,3 +48,7 @@ Exit 0 **with stdout** indicates the requested version, hash, registered locatio
 ## Limitations
 
 The files remain unsigned and may trigger SmartScreen. CI verifies installation logic in an isolated Windows runner, not visual confirmation, a real Windows logon, organisation-managed policies, energy use, or device-specific compatibility.
+
+## Registry and path safeguards
+
+The installer refuses reparse-point executable/installation paths. The uninstaller will not remove unknown settings or future-version installation metadata, and never recursively deletes the entire application registry subtree. Running the executable alone does not configure startup or show an installation confirmation. Windows desktop confirmation and verified publisher identity require separate testing/IT signing.

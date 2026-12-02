@@ -2,7 +2,7 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned v0.3.3 hardening candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.3.4 security-hardening candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
@@ -114,3 +114,9 @@ The current application identity was selected from artwork generated during the 
 ### v0.3.3 verified CI resource snapshot
 
 An ephemeral Windows Server 2022 runner held the native process for **92.5 seconds**, sampling it 45 times. Private bytes averaged **1.491 MiB** (maximum **1.547 MiB**), working set maximum **7.945 MiB**, sampled CPU maximum **0%**, and handle count **142 to 142**. These figures do **not** establish day-long stability, laptop battery consumption, real sign-in or Windows 11 UX. See [test record](docs/TEST_REPORT.md).
+
+### v0.3.4 security and resilience changes
+
+The 0.3.4 engineering candidate makes installer rollback and uninstallation less destructive, adds the optional `-ExpectedSha256` install parameter for an **independently verified** checksum, rejects reparse-point source/install paths, and preserves unknown registry preferences. The app detects failed Windows reminder timer creation rather than silently stopping, and retries tray-icon registration after a transient Explorer restart. The Windows build enables CFG, DEP and ASLR; GitHub Actions are pinned to immutable revisions. PR builds **do not upload prototype binaries**.
+
+**0.3.4 CI and Windows desktop verification must be checked independently.** These changes do not create code signing, publisher identity or organisational deployment approval. See [security audit](docs/SECURITY_AUDIT_2026-12-02.md).

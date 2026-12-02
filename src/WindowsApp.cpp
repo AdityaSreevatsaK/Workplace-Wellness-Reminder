@@ -28,6 +28,8 @@ constexpr wchar_t kWindowClass[] = L"WorkplaceWellnessReminder.HiddenWindow";
 constexpr wchar_t kRegistryPath[] = L"Software\\WorkplaceWellnessReminder";
 constexpr UINT kTrayIconId = 1;
 constexpr UINT_PTR kTimerId = 2;
+constexpr UINT_PTR kTrayRecoveryTimerId = 3;
+constexpr UINT kTrayRecoveryIntervalMs = 5000;
 constexpr UINT kTrayMessage = WM_APP + 1;
 
 constexpr UINT ID_WATER_ENABLE = 100;
@@ -109,12 +111,12 @@ public:
         if (!WTSRegisterSessionNotification(hwnd_, NOTIFY_FOR_THIS_SESSION)) return false;
         sessionRegistered_ = true;
         if (!AddTrayIcon()) return false;
-        RearmTimer();
-        return true;
+        return RearmTimer();
     }
 
     void Stop() {
         KillTimer(hwnd_, kTimerId);
+        KillTimer(hwnd_, kTrayRecoveryTimerId);
         if (trayAdded_) {
             NOTIFYICONDATAW nid{};
             nid.cbSize = sizeof(nid);
@@ -131,7 +133,7 @@ public:
 
     void OnExplorerRestart() {
         trayAdded_ = false;
-        AddTrayIcon();
+        RestoreTrayIcon();
     }
 
     void OnSessionEvent(WPARAM event) {
@@ -157,6 +159,11 @@ public:
     }
 
     void OnTimer(WPARAM timerId) {
+        if (timerId == kTrayRecoveryTimerId) {
+            KillTimer(hwnd_, kTrayRecoveryTimerId);
+            RestoreTrayIcon();
+            return;
+        }
         if (timerId != kTimerId) return;
         const auto due = scheduler_.Advance(Clock::now());
         if (due.water && due.movement) {
@@ -169,7 +176,7 @@ public:
             ShowNotification(L"Movement reminder",
                              L"Stand up, walk a little or stretch for 1-2 minutes.");
         }
-        RearmTimer();
+        CheckReminderTimer();
     }
 
     void OnTrayEvent(LPARAM event) {
@@ -239,10 +246,34 @@ public:
                     L"Workplace Wellness Reminder", MB_OK | MB_ICONWARNING);
             }
         }
-        RearmTimer();
+        CheckReminderTimer();
     }
 
 private:
+    void FatalTimerError() {
+        MessageBoxW(hwnd_,
+            L"Windows could not create the reminder timer. The app will close "
+            L"rather than appear active without working reminders.",
+            L"Wellness Reminder", MB_OK | MB_ICONERROR);
+        DestroyWindow(hwnd_);
+    }
+
+    void RestoreTrayIcon() {
+        if (AddTrayIcon()) {
+            KillTimer(hwnd_, kTrayRecoveryTimerId);
+            return;
+        }
+        // Explorer may broadcast TaskbarCreated before the tray is ready.
+        // Retry only on a failure, and stop instead of silently losing the UI.
+        if (!SetTimer(hwnd_, kTrayRecoveryTimerId, kTrayRecoveryIntervalMs, nullptr)) {
+            FatalTimerError();
+        }
+    }
+
+    void CheckReminderTimer() {
+        if (!RearmTimer()) FatalTimerError();
+    }
+
     bool AddTrayIcon() {
         NOTIFYICONDATAW nid{};
         nid.cbSize = sizeof(nid);
@@ -372,18 +403,18 @@ private:
     void SyncActive() {
         scheduler_.SetSessionActive(!locked_ && !disconnected_ && !suspended_,
                                     Clock::now());
-        RearmTimer();
+        CheckReminderTimer();
     }
 
-    void RearmTimer() {
+    bool RearmTimer() {
         KillTimer(hwnd_, kTimerId);
         const auto wait = scheduler_.NextWakeDelay(Clock::now());
-        if (!wait) return;
+        if (!wait) return true;
         const auto maximum = static_cast<wellness::Milliseconds::rep>(
             std::numeric_limits<UINT>::max());
         const UINT ms = static_cast<UINT>(std::clamp(
             wait->count(), wellness::Milliseconds::rep(1), maximum));
-        SetTimer(hwnd_, kTimerId, ms, nullptr);
+        return SetTimer(hwnd_, kTimerId, ms, nullptr) != 0;
     }
 
     void ShowMenu() {
@@ -460,7 +491,7 @@ App* g_app = nullptr;
 UINT g_taskbarCreated = 0;
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == g_taskbarCreated && g_app) {
+    if (g_taskbarCreated != 0 && message == g_taskbarCreated && g_app) {
         g_app->OnExplorerRestart();
         return 0;
     }

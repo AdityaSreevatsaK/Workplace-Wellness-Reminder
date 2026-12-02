@@ -61,3 +61,11 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 
 - Microsoft's PowerShell `New-Item -Force` can overwrite an existing registry key and **clear its unrelated values**. Use `Ensure-RegistryKey` or equivalent existence checks before creating keys; never unconditionally recreate `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`.
 - v0.3.3 CI validates unrelated startup-entry preservation during installation, rollback, upgrade and uninstall. Do not remove that regression test.
+
+## Security audit v0.3.4
+
+- Windows timer creation must be checked for failure. Do not allow the app to stay running silently without a reminder timer; recover a temporarily unavailable tray after Explorer restart.
+- Installer/uninstaller must refuse reparse-point app paths and must preserve unknown preferences/registry subkeys. Never perform recursive removal of `HKCU:\Software\WorkplaceWellnessReminder` or delete future-version data.
+- `-ExpectedSha256` is only useful against tampering when the expected digest was obtained from a **trusted independent source**. Never conflate it or BUILD-INFO.txt with Authenticode trust.
+- Build security mitigations (CFG/ASLR/DEP), immutable GitHub Action revisions and PR artefact restrictions are required automated gates.
+- See `docs/SECURITY_AUDIT_2026-12-02.md`. No pilot/distribution without IT approval.

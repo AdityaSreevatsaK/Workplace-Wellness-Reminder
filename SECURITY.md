@@ -1,0 +1,24 @@
+# Security policy
+
+Workplace Wellness Reminder is a **public, unsigned engineering prototype**,
+not an employer- or IT-approved product.
+
+## Reporting a potential vulnerability
+
+If this GitHub repository has private vulnerability reporting enabled, use
+GitHub's **Report a vulnerability** feature from its Security tab. Otherwise,
+contact the repository owner through an existing private, approved channel
+rather than posting an exploit or sensitive information in a public issue.
+Do not include private employee, customer or endpoint information.
+
+For non-sensitive functional defects, open a normal repository issue.
+
+## Security boundaries
+
+- Do not install on organisation-managed devices without IT approval.
+- Do not bypass enterprise application controls, PowerShell policy or SmartScreen.
+- The unsigned binary has **no verified publisher identity**.
+- All deployment scripts run only in the interactive current user's context;
+  they are reference tools, not a security-hardened enterprise installer.
+- Source-code/static analysis and CI provide useful engineering evidence, not
+  an independent security assessment.

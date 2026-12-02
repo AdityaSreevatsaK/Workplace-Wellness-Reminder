@@ -52,3 +52,11 @@ GitHub Actions may publish a separate **unsigned** optional pilot package alongs
 [Windows/Linux CI run 46823934667](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46823934667) passed build, CTest, Clang ASan/UBSan, MSVC static analysis, direct PE import check, invalid/unowned/modified installation safeguards, upgrade/rollback, same-named process preservation, registry canary preservation, detection, uninstallation and package upload.
 
 Windows runner probe: 45 samples over 92.5 seconds; private bytes maximum 1.547 MiB, working set maximum 7.945 MiB and sampled CPU 0%. These figures are *not* a day-long Windows 11 laptop or battery test. Real user-session validation, security sign-off and signing remain outstanding.
+
+## Additional candidate safeguards (v0.3.4, pending CI)
+
+- Installer accepts an optional independently sourced expected SHA-256; unsigned package metadata is **not** publisher authentication.
+- Installation rejects reparse-point source/destination paths. Uninstallation preserves unknown preferences and refuses marker records with unknown values/subkeys rather than deleting potentially future-owned data.
+- Reminder timer failures are detected; tray re-registration is retried after a transient Explorer restart. Validate both cases on a real Windows 11 desktop.
+- Win32 executable built with Control Flow Guard, ASLR and DEP options; CI checks PE header flags. Toolchain/action source versions are pinned; PR workflows do not publish downloadable unsigned packages.
+- Further details: [SECURITY_AUDIT_2026-12-02.md](SECURITY_AUDIT_2026-12-02.md).

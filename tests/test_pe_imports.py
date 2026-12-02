@@ -16,6 +16,18 @@ class PEImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pe.imports(b"not-an-exe")
 
+    def test_pe_security_flags(self):
+        blob = bytearray(256)
+        blob[:2] = b"MZ"
+        struct.pack_into("<I", blob, 0x3C, 0x80)
+        blob[0x80:0x84] = b"PE\x00\x00"
+        optional = 0x80 + 24
+        struct.pack_into("<H", blob, optional, 0x20B)
+        struct.pack_into("<H", blob, optional + 70, 0x4160)
+        self.assertTrue(all(pe.security_flags(bytes(blob)).values()))
+        struct.pack_into("<H", blob, optional + 70, 0x0140)
+        self.assertFalse(pe.security_flags(bytes(blob))["Control Flow Guard"])
+
     def test_parses_fixture_import_dll(self):
         blob = bytearray(2048)
         blob[0:2] = b"MZ"

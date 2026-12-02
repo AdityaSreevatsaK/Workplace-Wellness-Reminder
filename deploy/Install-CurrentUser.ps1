@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory=$true)]
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
     [string]$ExecutablePath,
+    [ValidatePattern('^[0-9a-fA-F]{64}$')]
+    [string]$ExpectedSha256 = '',
     [switch]$Quiet
 )
 $ErrorActionPreference = 'Stop'
@@ -16,6 +18,23 @@ $installKey = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
 $source = (Resolve-Path -LiteralPath $ExecutablePath).Path
 $target = [IO.Path]::GetFullPath($dest)
 $runValue = '"' + $target + '"'
+function Assert-NotReparse([string]$path) {
+    if (Test-Path -LiteralPath $path) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Refusing to modify a reparse-point path: $path"
+        }
+    }
+}
+Assert-NotReparse $source
+Assert-NotReparse $dir
+Assert-NotReparse $dest
+if ($ExpectedSha256) {
+    $incomingHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    if ($incomingHash -ne $ExpectedSha256) {
+        throw 'Source SHA-256 does not match the independently supplied expected hash.'
+    }
+}
 function Read-Value([string]$key, [string]$name) {
     $item = Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
     if ($null -eq $item) { return $null }
@@ -68,6 +87,7 @@ if ($fileExisted -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash 
 if ($fileExisted) { Assert-NotRunning $target }
 $createdDir = -not (Test-Path -LiteralPath $dir)
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Assert-NotReparse $dir
 $stage = Join-Path $dir ('.wellness-stage-' + [guid]::NewGuid().ToString('N') + '.exe')
 $backup = Join-Path $dir ('.wellness-backup-' + [guid]::NewGuid().ToString('N') + '.exe')
 $oldMoved = $false
@@ -76,6 +96,9 @@ $ok = $false
 try {
     Copy-Item -LiteralPath $source -Destination $stage -ErrorAction Stop
     $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    if ($ExpectedSha256 -and $hash -ne $ExpectedSha256) {
+        throw 'Source SHA-256 changed after preflight verification.'
+    }
     if ((Get-FileHash -LiteralPath $stage -Algorithm SHA256).Hash -ne $hash) {
         throw 'Staged executable failed integrity check.'
     }
