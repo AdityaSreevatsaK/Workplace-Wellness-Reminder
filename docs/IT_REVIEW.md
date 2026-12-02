@@ -34,3 +34,7 @@ The Windows build embeds original icon, product/version metadata and an asInvoke
 ## v0.3.2 launch and installation clarity
 
 The script optionally displays a local installation confirmation after verifying the copied file and HKCU Run registration. IT automation can pass `-Quiet`. Manual EXE launch does not install the app, and no new background service is added. Only a small controlled pilot after formal IT approval is contemplated.
+
+## Pilot packaging acceptance
+
+GitHub Actions may publish a separate **unsigned** optional pilot package alongside the portable executable. It is not a signed installer, does not grant permission to distribute it to employees, and must never circumvent PowerShell execution policies or SmartScreen. Windows CI may test copy/startup/uninstall using an ephemeral user context; this does not replace enterprise validation. Intune-managed deployment should operate non-interactively: any employee-facing notification or success acknowledgement must follow the organisation's approved software distribution experience rather than a blocking installer dialogue.

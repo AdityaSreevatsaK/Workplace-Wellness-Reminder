@@ -31,7 +31,7 @@ jobs:
       - name: Parse installer scripts
         shell: pwsh
         run: |
-          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1')
+          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -61,6 +61,26 @@ jobs:
             throw "Unsigned prototype unexpectedly has signature status $($signature.Status)"
           }
           Get-FileHash -Path $binary -Algorithm SHA256 | Format-List
+      - name: Verify install, startup and uninstall in isolated CI account
+        shell: pwsh
+        run: ./deploy/Test-Install-RoundTrip.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+      - name: Package optional unsigned pilot installer
+        shell: pwsh
+        run: |
+          $target = 'build/pilot-package'
+          New-Item -ItemType Directory -Path $target -Force | Out-Null
+          Copy-Item 'build/Release/WorkplaceWellnessReminder.exe' "$target/WorkplaceWellnessReminder.exe"
+          Copy-Item 'deploy/Install-CurrentUser.ps1' "$target/Install-CurrentUser.ps1"
+          Copy-Item 'deploy/Uninstall-CurrentUser.ps1' "$target/Uninstall-CurrentUser.ps1"
+          Copy-Item 'deploy/README-PILOT.md' "$target/README-PILOT.md"
+          if ((Get-ChildItem -Path $target -File).Count -ne 4) { throw 'Incomplete pilot package' }
+      - name: Upload optional unsigned pilot installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: workplace-wellness-pilot-win-x64-unsigned
+          path: build/pilot-package/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload unsigned pilot binary
         uses: actions/upload-artifact@v4
         with:

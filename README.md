@@ -38,7 +38,7 @@ Run directly to test, then right-click the tray icon, which may be behind **Show
 
 ### Verify 45/60-minute logic without waiting
 
-The scheduler is covered by simulated-clock tests, run in seconds via `ctest`. To check actual Windows notification timing quickly, launch the **v0.3.1** executable on an approved Windows 11 test machine in developer mode:
+The scheduler is covered by simulated-clock tests, run in seconds via `ctest`. To check actual Windows notification timing quickly, launch the **v0.3.2** executable on an approved Windows 11 test machine in developer mode:
 
 ```powershell
 # Exit any existing tray instance first: the app permits only one instance.
@@ -49,7 +49,14 @@ The tray menu and tooltip will visibly display **TEST MODE: water 30s, movement 
 
 No automatic start-up is configured merely by launching an extracted executable. The per-user install script below registers sign-in startup only when explicitly run.
 
-A GitHub Actions workflow builds the Windows x64 executable and portable Linux tests and uploads an **unsigned** Windows artefact. It does not deploy software.
+A GitHub Actions workflow builds the Windows x64 executable and portable Linux tests. It uploads two **unsigned** artefacts: (1) a portable executable and (2) an optional **pilot installation package** containing the executable, current-user install/uninstall scripts and a short guide. It does not deploy software.
+
+### Which artefact to download?
+
+- `workplace-wellness-win-x64-unsigned`: portable executable only, no installation or installation confirmation.
+- `workplace-wellness-pilot-win-x64-unsigned`: executable plus `Install-CurrentUser.ps1`, `Uninstall-CurrentUser.ps1`, and `README-PILOT.md`. The installer prints a success confirmation and, in an interactive session, shows a dialogue.
+
+The pilot package is **not** a signed MSI/MSIX installer or an approved IT-managed release. Windows CI also runs a silent install/startup/uninstall test on an ephemeral runner. It cannot verify the graphical confirmation itself.
 
 ### Installation confirmation and startup (only after IT approval)
 
@@ -68,7 +75,7 @@ Scripts use the current user's profile and HKCU sign-in startup key. They are re
 
 ## Verification
 
-The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 [Linux/Windows CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46729578060); v0.3.2 CI verification pending.** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
+The portable C++ core passes unit tests with GCC and Clang/ASan/UBSan in the development environment. **Linux and Windows x64 CI builds and scheduler tests passed for v0.2 ([run #46717350284](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46717350284)). v0.3 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46724275530); v0.3.1 [Linux/Windows CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46729578060); v0.3.2 [Windows/Linux CI passed](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46731623594).** Initial user screenshots showed the app running at 1.7 MB and 0% CPU at capture, and a test banner after Do Not Disturb was disabled. These are single observations, not sustained resource measurements. v0.2 reminder-icon appearance, timed notifications, installation, accessibility, sleep/lock handling and battery impact still need target-device verification.
 
 Suggested engineering targets, not measured facts: near-zero idle CPU and ideally under 10 MiB private working set. A local process-only sampler is in `deploy/Measure-Resources.ps1`.
 

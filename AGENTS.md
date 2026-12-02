@@ -41,3 +41,9 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - v0.3.2 restores NIIF_INFO and removes custom notification balloon icons, while preserving the approved pixel-art application/tray icon. Do not confuse tray identity with notification content.
 - Keep auto-reminders silent when blocked by OS/session policy. Test and Status actions may provide diagnostic dialogues when explicitly selected.
 - Launching the EXE is not installing the application. The per-user install helper confirms completion after copy and HKCU Run verification, with -Quiet for IT automation. Do not auto-install.
+
+## Pilot packaging
+
+- CI produces two distinct **unsigned** artefacts: portable EXE, and pilot package with scripts and guide. Neither is an organisation-approved installer.
+- Do not introduce execution-policy bypasses, embedded signing credentials or automatic employee deployment.
+- Test installation + HKCU startup + uninstall only in an isolated Windows CI runner; separately validate graphical confirmation on an approved interactive Windows 11 device.

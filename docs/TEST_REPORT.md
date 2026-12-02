@@ -51,3 +51,13 @@
 - Starting `--dev-test` whilst another process is running now explains why the new test session did not start.
 - Installation script now verifies copied file and Run registry entry and provides interactive confirmation; `-Quiet` suppresses GUI confirmation. This is **not** a signed installer or approved IT distribution.
 - CI compilation/tests and actual notification delivery, lock/session behaviour, startup installation, GUI confirmation and performance must be tested separately. Do not claim the regression resolved until target-device testing succeeds.
+
+## Owner-confirmed notification recovery (2 December 2026)
+
+The owner reported v0.3.2 notifications and accelerated developer-mode notifications working on their Windows laptop. This is user-verified manual behaviour, not a sustained reliability or resource benchmark. The previously reported missing notification issue is resolved in that smoke test.
+
+## Pilot packaging and installation CI verification
+
+A separate unsigned pilot artefact now bundles the EXE, install/uninstall scripts and instructions. The Windows workflow exercises a **silent** current-user installation, checks the copied executable SHA-256 and HKCU sign-in startup entry, then uninstalls and checks removal on an ephemeral GitHub Actions runner. The interactive confirmation dialogue, real sign-in startup, endpoint policy and SmartScreen behaviour remain unverified on the target laptop.
+
+Publisher identity and SmartScreen trust still require approved Authenticode signing; the file version metadata does not establish a verified publisher.
