@@ -42,4 +42,7 @@ $detect = Join-Path $PSScriptRoot 'Detect-CurrentUser.ps1'
 $PSNativeCommandUseErrorActionPreference = $false
 & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -File $detect | Out-Null
 if ($LASTEXITCODE -ne 1) { throw 'Deployment detection did not clear after uninstall.' }
+# GitHub's PowerShell wrapper propagates the last child process exit code.
+# The expected detector exit code was already asserted; clear it before leaving.
+$global:LASTEXITCODE = 0
 Write-Output 'Verified safe uninstallation and registry cleanup.'
