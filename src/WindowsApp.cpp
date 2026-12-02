@@ -491,7 +491,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
 
 }  // namespace
 
-int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
+int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
+                   _In_ LPSTR, _In_ int) {
     HANDLE mutex = CreateMutexW(nullptr, TRUE,
                                 L"Local\\WorkplaceWellnessReminder.SingleInstance");
     if (!mutex) return 1;
