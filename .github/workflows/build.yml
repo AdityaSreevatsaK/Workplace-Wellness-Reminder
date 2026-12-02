@@ -75,15 +75,15 @@ jobs:
       - name: Verify invalid and unowned install requests
         shell: pwsh
         run: ./deploy/Test-Install-Negative.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
-      - name: Observe native process resources on Windows CI
-        shell: pwsh
-        run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
       - name: Verify install, startup and uninstall in isolated CI account
         shell: pwsh
         run: ./deploy/Test-Install-RoundTrip.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Verify upgrade rollback and unrelated-process safety
         shell: pwsh
         run: ./deploy/Test-Upgrade-Rollback.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+      - name: Observe native process resources on Windows CI
+        shell: pwsh
+        run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
       - name: Package optional unsigned pilot installer
         shell: pwsh
         run: |
