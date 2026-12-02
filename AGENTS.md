@@ -56,3 +56,8 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - Exercise failure/rollback, tampering, same-named unrelated processes, installation detection and uninstall in isolated Windows CI. Preserve `--dev-test` behaviour and the approved pixel-art icon.
 - CI imports/static-analysis checks are partial security evidence. Do not claim absence of network behaviour or vulnerability solely from static DLL imports; independent security review and endpoint testing remain outstanding.
 - Build artefacts are unsigned, with build SHA-256 and source commit in the pilot package. Signing and distribution are external approval gates.
+
+## Registry safety regression
+
+- Microsoft's PowerShell `New-Item -Force` can overwrite an existing registry key and **clear its unrelated values**. Use `Ensure-RegistryKey` or equivalent existence checks before creating keys; never unconditionally recreate `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`.
+- v0.3.3 CI validates unrelated startup-entry preservation during installation, rollback, upgrade and uninstall. Do not remove that regression test.

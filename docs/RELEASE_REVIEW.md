@@ -1,6 +1,6 @@
 # Engineering Release Candidate: IT review brief
 
-**Candidate:** v0.3.3 (unsigned; pending CI and interactive-device validation).  
+**Candidate:** v0.3.3 (unsigned; CI verified, interactive-device validation pending).  
 **Repository:** public generic prototype. No organisational sponsorship or deployment approval is implied.
 
 ## Product and intended benefit
@@ -33,7 +33,7 @@ An offline, standard-user Windows 11 notification-area utility with periodic wat
 5. Bounded Windows process observation with RAM, CPU, handle and thread readings; figures are specific to the runner, not an employee laptop.
 6. Separate unsigned portable and optional pilot artefacts. CI is not allowed to perform employee deployment or access signing keys.
 
-**For outcomes and actual pass/fail status, see [TEST_REPORT.md](TEST_REPORT.md) and the corresponding GitHub Actions run.**
+**All automated Linux/Windows checks passed in [run 46823934667](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46823934667).** See [TEST_REPORT.md](TEST_REPORT.md) for detailed evidence and its limits.
 
 ## Open review and deployment gates
 
@@ -46,3 +46,7 @@ An offline, standard-user Windows 11 notification-area utility with periodic wat
 ## Release decision
 
 **Engineering candidate only.** CI green does not clear these human/IT gates. No automatic pilot, production release, release signing or organisational distribution is authorised by this document.
+
+## Corrected installer regression
+
+An initial test exposed that an unconditional `New-Item -Force` may replace an existing HKCU registry key and erase unrelated values. The installer now ensures keys exist **without recreating existing keys**. Tests explicitly preserve another application's Run entry across installation, rollback and uninstall. The fix was verified on the hosted Windows runner, not on employee devices.

@@ -1,6 +1,6 @@
 # Test and verification evidence
 
-**As of 2 December 2026:** v0.3.3 *engineering candidate*. New hardening tests added but their results must be checked against the corresponding CI run. No employer deployment authorised.
+**As of 2 December 2026:** v0.3.3 unsigned engineering candidate. All new automated Linux/Windows hardening gates passed in [CI run 46823934667](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46823934667). No employer deployment authorised.
 
 ## Verified before v0.3.3
 
@@ -10,14 +10,18 @@
 - An ephemeral Windows runner reported 13 samples over 28.2 seconds, **1.547 MiB private bytes (maximum)**, **7.945 MiB working set (maximum)** and **0% maximum sampled CPU** in [CI run 46818891775](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46818891775).
 - A silent Windows CI install/copy/hash/HKCU startup/uninstall check passed in that run. This proves registry configuration, not startup following a real sign-in.
 
-## New v0.3.3 gates, awaiting CI evidence
+## Verified v0.3.3 CI gates
 
-- Unit tests for delayed timer callbacks, long inactive sessions, pause expiry, interval reset and disabling reminders.
-- Clang ASan/UBSan and MSVC /analyze (static analysis).
-- Direct imported networking-DLL check on the Windows executable. Dynamic networking is not ruled out by this check.
-- Missing/invalid source refusal, ownership/tamper refusal, staged binary upgrade and CI-injected rollback, unrelated same-named process survival, refusal to uninstall a running installed instance.
-- Current-user installation detection before/after uninstall, package build manifest and 90-second process observation (RAM, CPU, threads and handles).
-- Two unsigned artefacts: portable executable and optional pilot package. No signing or employee deployment.
+- PASS: scheduler tests for delayed timer callbacks, long inactive sessions, pause expiry, interval reset and disabling reminders.
+- PASS: Clang AddressSanitizer/UndefinedBehaviourSanitizer and MSVC /analyze.
+- PASS: PE direct imports checked for prohibited networking DLLs. The imported modules were advapi32, kernel32, shell32, user32 and wtsapi32; dynamically resolved networking remains outside this check.
+- PASS: invalid/unowned source refusal, tamper refusal, staged upgrade, deliberately injected failure with correct rollback (file, ownership and startup), running-installed-instance refusal, and survival of an unrelated same-named process. An unrelated HKCU Run entry survived install, rollback, upgrade and uninstall.
+- PASS: current-user deployment detection before/after uninstall and BUILD-INFO.txt provenance manifest. Windows CI process probe: **45 samples over 92.5 seconds**, average private bytes **1.491 MiB**, maximum private bytes **1.547 MiB**, maximum working set **7.945 MiB**, maximum sampled CPU **0%**, handles **142 to 142**, threads **4 to 1**. No laptop or battery claims.
+- PASS: two unsigned artefacts published, portable EXE and pilot package. No signing or employee deployment.
+
+## Critical defect prevented during hardening
+
+The initial rollback regression exposed a PowerShell registry-write defect: `New-Item -Force` can clear an already existing registry key, including unrelated Windows sign-in startup entries. The installer now creates registry keys **only when absent**. An automated canary verifies that an unrelated startup entry survives every install/upgrade/rollback/uninstall operation. See [run 46823934667](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46823934667).
 
 ## Not verified, and not covered by CI
 

@@ -46,3 +46,9 @@ GitHub Actions may publish a separate **unsigned** optional pilot package alongs
 - CI adds MSVC static analysis, Clang sanitizer tests, direct network DLL import inspection, invalid source/modified-file/rollback/upgrade checks, user-context detection and a longer process-footprint sample. None represents an endpoint-security audit.
 - Optional pilot package includes an unsigned executable, install/uninstall/detect scripts, instructions and BUILD-INFO.txt with version, source commit and SHA-256. This is **not** signed release evidence.
 - See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) for authorisation and acceptance gates.
+
+## CI validation result for v0.3.3
+
+[Windows/Linux CI run 46823934667](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46823934667) passed build, CTest, Clang ASan/UBSan, MSVC static analysis, direct PE import check, invalid/unowned/modified installation safeguards, upgrade/rollback, same-named process preservation, registry canary preservation, detection, uninstallation and package upload.
+
+Windows runner probe: 45 samples over 92.5 seconds; private bytes maximum 1.547 MiB, working set maximum 7.945 MiB and sampled CPU 0%. These figures are *not* a day-long Windows 11 laptop or battery test. Real user-session validation, security sign-off and signing remain outstanding.
