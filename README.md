@@ -2,7 +2,7 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned v0.3.4 security-hardening candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.3.5 security-remediation candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
@@ -126,3 +126,14 @@ The 0.3.4 engineering candidate makes installer rollback and uninstallation less
 The v0.3.4 hardening changes passed [Windows/Linux CI run 46825315320](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46825315320): source tests, Clang sanitizers, MSVC static analysis, executable CFG/ASLR/DEP flags, negative install/hash checks, safe rollback, preservation of unknown data, and resource observation. Hosted Windows CI saw **45 samples over 92.5 seconds**, average private memory **1.542 MiB** (maximum **1.598 MiB**) and maximum working set **8.129 MiB**. These are not full-day laptop measurements.
 
 The older artefact upload action emitted a Node.js 20 deprecation warning. The workflow now pins the Node.js 24-based `actions/upload-artifact` v7.0.2; verify its own follow-up CI run before relying on the final package.
+
+### v0.3.5: Implementing the independent security assessment
+
+The [security remediation tracker](docs/SECURITY_REMEDIATION.md) records fixes and remaining release blockers from the independent deep-research assessment of v0.3.4.
+
+- Native C++ keeps the existing notification schedule and artwork, switches to an exclusive per-user file lock (not the historical named mutex), ignores externally posted `WM_COMMAND` actions, and restricts DLL search paths to Windows System32.
+- Reference PowerShell helpers refuse detectable reparse points in ancestor paths; an optional **IT-approved signer certificate thumbprint** can reject untrusted executables. This does **not** resolve same-user filesystem races or make unsigned scripts trustworthy.
+- Windows-native ASan smoke/regression tests, CodeQL C++ analysis, PSScriptAnalyzer, unsigned-package rejection, CODEOWNERS and SHA-pinned provenance attestation are included as automated/security controls. The results of the first 0.3.5 CI run must be reviewed before acceptance.
+- **Workplace distribution remains blocked** without IT-authorised signing, a managed deployment mechanism, branch/release protections, independent signed-package review, and clean Windows 11 device/VM acceptance.
+
+[Security remediation tracker](docs/SECURITY_REMEDIATION.md) · [IT release review](docs/RELEASE_REVIEW.md)

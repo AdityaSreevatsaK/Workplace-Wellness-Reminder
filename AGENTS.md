@@ -73,3 +73,12 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - Use a Node.js 24 supported, SHA-pinned upload-artifact release. Node.js 20 actions are deprecated on hosted runners. Pinning a moving major tag is not sufficient.
 
 - CI checkouts use the SHA-pinned Node.js 24-based checkout v7.0.1 and set `persist-credentials: false`; do not persist read-only tokens into untrusted build steps.
+
+## Independent security assessment remediation (v0.3.5)
+
+- Preserve the original `--dev-test` mode, lightweight native Windows behaviour, zero telemetry and zero app-originated network calls.
+- Do not reinstate fixed named-mutex single-instance checking or `WM_COMMAND`-driven settings mutation/exit. The new file lock is not a security boundary against a same-user hostile process.
+- Keep `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)` unless a documented, reviewed dependency requires an explicit safe path.
+- Installer ancestor reparse checks and optional signer thumbprint are **defence in depth** only. They do not eliminate TOCTOU or authenticate the unsigned installer scripts. Release packaging must be chosen and verified by IT.
+- Do not enable a signing secret in untrusted PR CI. Provenance attestation is not Authenticode signing. Never describe unsigned build artefacts as organisation-approved or safe to deploy.
+- Verify `docs/SECURITY_REMEDIATION.md` and `docs/TEST_REPORT.md` before declaring any issue closed. CodeQL, Windows-native ASan, PSScriptAnalyzer and provenance gates must actually pass.

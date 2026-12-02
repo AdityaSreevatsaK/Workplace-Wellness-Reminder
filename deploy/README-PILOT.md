@@ -52,3 +52,20 @@ The files remain unsigned and may trigger SmartScreen. CI verifies installation 
 ## Registry and path safeguards
 
 The installer refuses reparse-point executable/installation paths. The uninstaller will not remove unknown settings or future-version installation metadata, and never recursively deletes the entire application registry subtree. Running the executable alone does not configure startup or show an installation confirmation. Windows desktop confirmation and verified publisher identity require separate testing/IT signing.
+
+## Publisher verification for IT-managed signed builds (v0.3.5)
+
+For an **IT-approved, independently signed** executable only, supply the certificate
+thumbprint independently through the approved IT deployment channel:
+
+       .\Install-CurrentUser.ps1 -ExecutablePath .\WorkplaceWellnessReminder.exe -ExpectedSignerThumbprint <approved-certificate-thumbprint> -Quiet
+
+The installer rejects an unsigned, modified or different-signer executable when
+this parameter is supplied. The separate `deploy/Verify-TrustedPackage.ps1`
+reference gate rejects an unsigned executable or unsigned/mismatched installation
+scripts. **The current GitHub artefacts are unsigned and must fail this gate.**
+Neither script is itself a trusted bootstrapper unless independently authenticated.
+
+The PowerShell helper remains vulnerable to same-user path-substitution races that
+cannot be eliminated with `Test-Path` checks. Do not use it as the enterprise
+deployment trust boundary. Use an IT-approved managed package and signing process.

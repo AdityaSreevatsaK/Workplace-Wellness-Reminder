@@ -1,0 +1,10 @@
+# Ownership metadata. Enforced only after a GitHub ruleset requires Code Owner review.
+# For a solo-maintained repository, arrange an independent reviewer before enabling
+# mandatory approval. Repository owner self-approval does not count as peer review.
+/.github/ @AdityaSreevatsaK
+/deploy/ @AdityaSreevatsaK
+/src/ @AdityaSreevatsaK
+/CMakeLists.txt @AdityaSreevatsaK
+/tools/ @AdityaSreevatsaK
+/tests/ @AdityaSreevatsaK
+/SECURITY.md @AdityaSreevatsaK

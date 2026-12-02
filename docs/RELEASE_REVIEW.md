@@ -58,3 +58,15 @@ Additional source review identified: uninstallation of unrecognised settings, mi
 ## Verified v0.3.4 code checks
 
 The hardening code and scripts passed [CI run 46825315320](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46825315320). This included C++ sanitizer/static-analysis checks, Windows PE security flags, installation rollback and unknown-data protection. A subsequent workflow-only follow-up updates artefact upload from deprecated Node.js 20 to a SHA-pinned Node.js 24 action; its run must also pass. The candidate remains unsigned, and Windows 11 interactive security/IT approval gates remain open.
+
+## v0.3.5 security-remediation candidate
+
+The independent deep-research assessment of v0.3.4 found two **organisational
+release blockers**: lack of approved publisher authenticity/provenance, and
+same-user filesystem races in reference PowerShell deployment. Remediation
+implements isolated runtime hardening, static/dynamic analysis and build provenance,
+but deliberately does not claim to close those external gates.
+
+See [SECURITY_REMEDIATION.md](SECURITY_REMEDIATION.md) for a finding-by-finding
+disposition. Require a green v0.3.5 build + security workflow, **then** an
+independently signed and managed Windows 11/IT review before pilot approval.

@@ -29,6 +29,23 @@ Verify-NoRegistration
 # A caller with an independently verified hash must reject mismatched content.
 Expect-Rejected { & $install -ExecutablePath $ExecutablePath -ExpectedSha256 ('0' * 64) -Quiet }
 Verify-NoRegistration
+Expect-Rejected { & $install -ExecutablePath $ExecutablePath -ExpectedSignerThumbprint ('A' * 40) -Quiet }
+Verify-NoRegistration
+$sourceJunctionTarget = Join-Path $env:RUNNER_TEMP ('wellness-target-' + [guid]::NewGuid().ToString('N'))
+$sourceJunction = Join-Path $env:RUNNER_TEMP ('wellness-link-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $sourceJunctionTarget -ErrorAction Stop | Out-Null
+try {
+    Copy-Item -LiteralPath $ExecutablePath -Destination (Join-Path $sourceJunctionTarget 'WorkplaceWellnessReminder.exe')
+    New-Item -ItemType Junction -Path $sourceJunction -Target $sourceJunctionTarget -ErrorAction Stop | Out-Null
+    Expect-Rejected { & $install -ExecutablePath (Join-Path $sourceJunction 'WorkplaceWellnessReminder.exe') -Quiet }
+    Verify-NoRegistration
+    if (Test-Path $dest) { throw 'Source junction caused an installation.' }
+} finally {
+    if (Test-Path -LiteralPath $sourceJunction) {
+        Remove-Item -LiteralPath $sourceJunction -Force -ErrorAction Stop
+    }
+    Remove-Item -LiteralPath $sourceJunctionTarget -Recurse -Force -ErrorAction Stop
+}
 $fake = Join-Path $env:RUNNER_TEMP 'not-wellness.exe'
 try {
     Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\ping.exe') -Destination $fake -Force

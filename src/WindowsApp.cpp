@@ -13,6 +13,7 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <wtsapi32.h>
 #include "ReminderScheduler.h"
 #include "resource.h"
@@ -21,6 +22,7 @@
 #include <chrono>
 #include <limits>
 #include <cwchar>
+#include <string>
 
 namespace {
 
@@ -471,10 +473,14 @@ private:
         POINT position{};
         GetCursorPos(&position);
         SetForegroundWindow(hwnd_);
-        TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_LEFTALIGN,
-                       position.x, position.y, 0, hwnd_, nullptr);
+        // Return the selection directly instead of accepting spoofable WM_COMMAND.
+        const UINT command = TrackPopupMenu(
+            menu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_LEFTALIGN |
+                      TPM_RETURNCMD | TPM_NONOTIFY,
+            position.x, position.y, 0, hwnd_, nullptr);
         PostMessageW(hwnd_, WM_NULL, 0, 0);
         DestroyMenu(menu);
+        if (command != 0) OnCommand(command);
     }
 
     HWND hwnd_ = nullptr;
@@ -486,6 +492,43 @@ private:
     bool disconnected_ = false;
     bool suspended_ = false;
 };
+
+// The locked file is released on process exit or crash. A malicious process
+// with the SAME user rights could still cause denial of service; it is not a
+// security boundary against an already compromised user session.
+HANDLE AcquireInstanceLock() {
+    PWSTR base = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base))) {
+        return INVALID_HANDLE_VALUE;
+    }
+    std::wstring directory(base);
+    CoTaskMemFree(base);
+    if (directory.empty()) return INVALID_HANDLE_VALUE;
+    directory += L"\\WorkplaceWellnessReminder";
+    if (!CreateDirectoryW(directory.c_str(), nullptr) &&
+        GetLastError() != ERROR_ALREADY_EXISTS) {
+        return INVALID_HANDLE_VALUE;
+    }
+    const DWORD attributes = GetFileAttributesW(directory.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        return INVALID_HANDLE_VALUE;
+    }
+    const std::wstring path = directory + L"\\instance.lock";
+    HANDLE lock = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                              0, nullptr, OPEN_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
+                              nullptr);
+    if (lock == INVALID_HANDLE_VALUE) return lock;
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(lock, &info) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        CloseHandle(lock);
+        return INVALID_HANDLE_VALUE;
+    }
+    return lock;
+}
 
 App* g_app = nullptr;
 UINT g_taskbarCreated = 0;
@@ -508,9 +551,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
         case kTrayMessage:
             if (g_app) g_app->OnTrayEvent(lparam);
             return 0;
-        case WM_COMMAND:
-            if (g_app) g_app->OnCommand(LOWORD(wparam));
-            return 0;
         case WM_DESTROY:
             if (g_app) g_app->Stop();
             PostQuitMessage(0);
@@ -524,18 +564,26 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
 
 int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
                    _In_ LPSTR, _In_ int) {
-    HANDLE mutex = CreateMutexW(nullptr, TRUE,
-                                L"Local\\WorkplaceWellnessReminder.SingleInstance");
-    if (!mutex) return 1;
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        // A running previous version otherwise silently blocks developer testing.
+    // No app-local DLLs are loaded. Restrict subsequent basename-only loads.
+    if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        MessageBoxW(nullptr, L"Windows could not restrict DLL search paths.",
+                    L"Workplace Wellness Reminder", MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    HANDLE instanceLock = AcquireInstanceLock();
+    if (instanceLock == INVALID_HANDLE_VALUE) {
+        const DWORD error = GetLastError();
+        if (error != ERROR_SHARING_VIOLATION) {
+            MessageBoxW(nullptr, L"Unable to acquire the per-user instance lock.",
+                        L"Workplace Wellness Reminder", MB_OK | MB_ICONERROR);
+            return 1;
+        }
         if (wcsstr(GetCommandLineW(), L"--dev-test") != nullptr) {
             MessageBoxW(nullptr,
                 L"Wellness Reminder is already running. Exit the existing tray "
                 L"instance, then launch --dev-test again.",
                 L"Already running", MB_OK | MB_ICONINFORMATION);
         }
-        CloseHandle(mutex);
         return 0;
     }
 
@@ -546,16 +594,14 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
     klass.hInstance = instance;
     klass.lpszClassName = kWindowClass;
     if (!RegisterClassExW(&klass)) {
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
+        CloseHandle(instanceLock);
         return 1;
     }
 
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (!arguments) {
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
+        CloseHandle(instanceLock);
         return 1;
     }
     const bool developerMode = argumentCount == 2 &&
@@ -565,8 +611,7 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
     if (!validArguments) {
         MessageBoxW(nullptr, L"Unsupported argument. Use --dev-test for short-interval testing.",
                     L"Workplace Wellness Reminder", MB_OK | MB_ICONWARNING);
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
+        CloseHandle(instanceLock);
         return 2;
     }
 
@@ -576,8 +621,7 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
                                 WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         g_app = nullptr;
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
+        CloseHandle(instanceLock);
         return 1;
     }
     app.SetWindow(hwnd);
@@ -587,8 +631,7 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
                     L"Workplace Wellness Reminder", MB_OK | MB_ICONERROR);
         DestroyWindow(hwnd);
         g_app = nullptr;
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
+        CloseHandle(instanceLock);
         return 1;
     }
 
@@ -598,7 +641,6 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE,
         DispatchMessageW(&message);
     }
     g_app = nullptr;
-    ReleaseMutex(mutex);
-    CloseHandle(mutex);
+    CloseHandle(instanceLock);
     return static_cast<int>(message.wParam);
 }

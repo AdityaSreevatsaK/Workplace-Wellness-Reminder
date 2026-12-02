@@ -22,3 +22,11 @@ For non-sensitive functional defects, open a normal repository issue.
   they are reference tools, not a security-hardened enterprise installer.
 - Source-code/static analysis and CI provide useful engineering evidence, not
   an independent security assessment.
+
+## Release authenticity
+
+The hosted build is unsigned; its source commit and SHA-256 are helpful traceability
+information, not proof of an IT-approved publisher. Do not execute a package
+delivered through an untrusted channel. A formal employee pilot must use an
+IT-approved, verified signing identity and managed distribution. Provenance
+attestations and CODEOWNERS alone do not replace those controls.

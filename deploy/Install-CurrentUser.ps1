@@ -7,6 +7,8 @@ param(
     [string]$ExecutablePath,
     [ValidatePattern('^[0-9a-fA-F]{64}$')]
     [string]$ExpectedSha256 = '',
+    [ValidatePattern('^[0-9A-Fa-f]{40}$')]
+    [string]$ExpectedSignerThumbprint = '',
     [switch]$Quiet
 )
 $ErrorActionPreference = 'Stop'
@@ -18,17 +20,33 @@ $installKey = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
 $source = (Resolve-Path -LiteralPath $ExecutablePath).Path
 $target = [IO.Path]::GetFullPath($dest)
 $runValue = '"' + $target + '"'
-function Assert-NotReparse([string]$path) {
-    if (Test-Path -LiteralPath $path) {
-        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
-        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "Refusing to modify a reparse-point path: $path"
+function Assert-NoReparseAncestors([string]$path) {
+    # This is best-effort defence, NOT protection from same-user TOCTOU.
+    $current = [IO.Path]::GetFullPath($path)
+    while ($current) {
+        if (Test-Path -LiteralPath $current) {
+            $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Refusing reparse point in path: $current"
+            }
         }
+        $parent = [IO.Path]::GetDirectoryName($current)
+        if (-not $parent -or $parent -eq $current) { break }
+        $current = $parent
     }
 }
-Assert-NotReparse $source
-Assert-NotReparse $dir
-Assert-NotReparse $dest
+# Examine original source spelling before Resolve-Path can dereference a link.
+Assert-NoReparseAncestors $ExecutablePath
+Assert-NoReparseAncestors $source
+Assert-NoReparseAncestors $dir
+Assert-NoReparseAncestors $dest
+if ($ExpectedSignerThumbprint) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $source
+    if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
+        $signature.SignerCertificate.Thumbprint -ne $ExpectedSignerThumbprint) {
+        throw 'Source executable does not match the approved valid publisher signature.'
+    }
+}
 if ($ExpectedSha256) {
     $incomingHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
     if ($incomingHash -ne $ExpectedSha256) {
@@ -87,13 +105,15 @@ if ($fileExisted -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash 
 if ($fileExisted) { Assert-NotRunning $target }
 $createdDir = -not (Test-Path -LiteralPath $dir)
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-Assert-NotReparse $dir
+Assert-NoReparseAncestors $dir
 $stage = Join-Path $dir ('.wellness-stage-' + [guid]::NewGuid().ToString('N') + '.exe')
 $backup = Join-Path $dir ('.wellness-backup-' + [guid]::NewGuid().ToString('N') + '.exe')
 $oldMoved = $false
 $newInstalled = $false
 $ok = $false
 try {
+    Assert-NoReparseAncestors $source
+    Assert-NoReparseAncestors $dest
     Copy-Item -LiteralPath $source -Destination $stage -ErrorAction Stop
     $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
     if ($ExpectedSha256 -and $hash -ne $ExpectedSha256) {
@@ -103,9 +123,12 @@ try {
         throw 'Staged executable failed integrity check.'
     }
     if ($fileExisted) {
+        Assert-NoReparseAncestors $backup
         Move-Item -LiteralPath $dest -Destination $backup -ErrorAction Stop
         $oldMoved = $true
     }
+    Assert-NoReparseAncestors $stage
+    Assert-NoReparseAncestors $dest
     Move-Item -LiteralPath $stage -Destination $dest -ErrorAction Stop
     $newInstalled = $true
     if ($env:GITHUB_ACTIONS -eq 'true' -and $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP -eq '1') {

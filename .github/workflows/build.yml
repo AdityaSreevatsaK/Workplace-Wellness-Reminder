@@ -46,7 +46,7 @@ jobs:
       - name: Parse installer scripts
         shell: pwsh
         run: |
-          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1', 'deploy/Test-Install-Negative.ps1', 'deploy/Test-Process-CI.ps1', 'deploy/Test-Upgrade-Rollback.ps1', 'deploy/Detect-CurrentUser.ps1')
+          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1', 'deploy/Test-Install-Negative.ps1', 'deploy/Test-Process-CI.ps1', 'deploy/Test-Upgrade-Rollback.ps1', 'deploy/Detect-CurrentUser.ps1', 'deploy/Test-Window-Messages-CI.ps1', 'deploy/Verify-TrustedPackage.ps1', 'deploy/Test-Signature-Gate-CI.ps1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -85,6 +85,17 @@ jobs:
       - name: Verify upgrade rollback and unrelated-process safety
         shell: pwsh
         run: ./deploy/Test-Upgrade-Rollback.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+      - name: Exercise Windows message isolation and legacy mutex defence
+        shell: pwsh
+        run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+      - name: Build the full Win32 target with MSVC AddressSanitizer
+        run: |
+          cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DCMAKE_CXX_FLAGS="/fsanitize=address" -DCMAKE_EXE_LINKER_FLAGS="/INCREMENTAL:NO"
+          cmake --build build-asan --config Release --parallel
+          ctest --test-dir build-asan -C Release --output-on-failure
+      - name: Exercise sanitised Win32 executable
+        shell: pwsh
+        run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build-asan/Release/WorkplaceWellnessReminder.exe
       - name: Observe native process resources on Windows CI
         shell: pwsh
         run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
@@ -109,6 +120,9 @@ jobs:
             "Signature: unsigned prototype (NOT APPROVED for workplace distribution)"
           ) | Set-Content "$target/BUILD-INFO.txt" -Encoding UTF8
           if ((Get-ChildItem -Path $target -File).Count -ne 6) { throw 'Incomplete pilot package' }
+      - name: Verify unsigned artefacts fail the IT release trust gate
+        shell: pwsh
+        run: ./deploy/Test-Signature-Gate-CI.ps1 -PackageDirectory ./build/pilot-package
       - name: Upload optional unsigned pilot installer
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node.js 24)
@@ -125,3 +139,23 @@ jobs:
           path: build/Release/WorkplaceWellnessReminder.exe
           if-no-files-found: error
           retention-days: 7
+
+  attest-unsigned-prototype:
+    name: Attest unsigned engineering prototype
+    needs: windows-x64
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download the exact Windows build artefact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: workplace-wellness-win-x64-unsigned
+          path: provenance/
+      - name: Attest unsigned executable build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: provenance/WorkplaceWellnessReminder.exe

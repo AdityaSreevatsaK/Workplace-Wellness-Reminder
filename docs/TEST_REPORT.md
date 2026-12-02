@@ -51,3 +51,19 @@ See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) and [IT_REVIEW.md](IT_REVIEW.md). All
 - Windows process observation: **45 samples, 92.5 seconds**; private bytes **1.542 MiB average**, **1.598 MiB maximum**, working set **8.129 MiB maximum**, sampled CPU **0% maximum** (coarse sampling), handles **142→142**, threads **4→1**. CI runner only, not a laptop/battery result.
 - Portable and pilot unsigned artefacts uploaded. No code signing or company deployment.
 - The pinned `actions/upload-artifact` v4 commit emitted a Node.js 20 deprecation warning, so a further change updates to the Node.js 24-based v7.0.2 release. That new revision must pass its own CI run.
+
+## v0.3.5 additional security gates (initial results pending)
+
+- Windows regression: holding the legacy predictable mutex must not block startup;
+  spoofed WM_COMMAND must not exit the app or persist settings.
+- Windows-native AddressSanitizer build and executable smoke run.
+- Linux/Windows existing CI scheduler, resource, static-analysis, binary-mitigation,
+  installer roundtrip/rollback and no-direct-networking-import checks.
+- Source-junction and ancestor reparse refusal tests; wrong-signer/unsigned rejection.
+- Pinned PSScriptAnalyzer and CodeQL C++ static security analysis.
+- A separate post-build provenance-attestation job restricted to the main-branch
+  push and scoped OIDC/attestation permissions.
+- Uploaded unsigned files must fail a valid-IT-signature release gate.
+
+These are **planned automated checks**, not signed-release or real-device proof.
+Consult the resulting Actions run and update observed outcomes afterwards.

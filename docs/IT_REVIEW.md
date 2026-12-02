@@ -60,3 +60,20 @@ Windows runner probe: 45 samples over 92.5 seconds; private bytes maximum 1.547 
 - Reminder timer failures are detected; tray re-registration is retried after a transient Explorer restart. Validate both cases on a real Windows 11 desktop.
 - Win32 executable built with Control Flow Guard, ASLR and DEP options; CI checks PE header flags. Toolchain/action source versions are pinned; PR workflows do not publish downloadable unsigned packages.
 - Further details: [SECURITY_AUDIT_2026-12-02.md](SECURITY_AUDIT_2026-12-02.md).
+
+## Independent v0.3.4 assessment and v0.3.5 action
+
+Two release-blocking areas remain: (1) authenticated publisher signing and trusted
+distribution; (2) the PowerShell script's same-user filesystem races. The latter
+cannot be fixed reliably with further string-based path checks. Use the enterprise
+packaging method chosen by IT, keeping the app process non-elevated and offline.
+
+The reference installer now accepts an optional independent signer thumbprint
+in addition to SHA-256, but neither mode confers a trusted publisher without
+separately authenticated delivery of the scripts. Build provenance attestation
+proves its documented source/workflow lineage, **not** software safety or signer
+identity.
+
+Verify repository rulesets and actual branch protection with a second reviewer
+before enforcing CODEOWNERS. Do not set a mandatory self-approval rule that
+prevents legitimate emergency security patches in a solo-maintained repository.

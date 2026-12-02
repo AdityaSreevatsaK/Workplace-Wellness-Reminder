@@ -9,16 +9,23 @@ $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runName = 'WorkplaceWellnessReminder'
 $settings = 'HKCU:\Software\WorkplaceWellnessReminder'
 $marker = Join-Path $settings 'Installation'
-function Assert-NotReparse([string]$path) {
-    if (Test-Path -LiteralPath $path) {
-        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
-        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "Refusing to remove a reparse-point path: $path"
+function Assert-NoReparseAncestors([string]$path) {
+    # This is best-effort defence, NOT protection from same-user TOCTOU.
+    $current = [IO.Path]::GetFullPath($path)
+    while ($current) {
+        if (Test-Path -LiteralPath $current) {
+            $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Refusing reparse point in path: $current"
+            }
         }
+        $parent = [IO.Path]::GetDirectoryName($current)
+        if (-not $parent -or $parent -eq $current) { break }
+        $current = $parent
     }
 }
-Assert-NotReparse $dir
-Assert-NotReparse $dest
+Assert-NoReparseAncestors $dir
+Assert-NoReparseAncestors $dest
 function Read-Value([string]$key, [string]$name) {
     $item = Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
     if ($null -eq $item) { return $null }
@@ -58,6 +65,7 @@ foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'WorkplaceW
         throw 'Exit the installed app from its system tray first. No processes were terminated.'
     }
 }
+Assert-NoReparseAncestors $dest
 Remove-Item -LiteralPath $dest -Force -ErrorAction Stop
 if ($run) { Remove-ItemProperty -LiteralPath $runKey -Name $runName -ErrorAction Stop }
 Remove-Item -LiteralPath $marker -Force -ErrorAction Stop
