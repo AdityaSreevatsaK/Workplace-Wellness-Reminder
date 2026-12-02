@@ -29,6 +29,8 @@ try {
     if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash) {
         throw 'Previous-version fixture did not install.'
     }
+    $beforeRegistryHash = (Get-ItemProperty -Path $marker).InstalledSha256
+    Write-Output "Before upgrade: ownership hash=$beforeRegistryHash, expected=$oldHash"
     $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_SWAP = '1'
     $rejected = $false
     try { & $install -ExecutablePath $source -Quiet }
@@ -37,6 +39,7 @@ try {
     if (-not $rejected) { throw 'Injected upgrade failure was not surfaced' }
     $actualFileHash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash
     $actualRegistryHash = (Get-ItemProperty -Path $marker).InstalledSha256
+    Write-Output "After failed upgrade: ownership hash=$actualRegistryHash, expected=$oldHash, new=$newHash"
     $actualStartup = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder
     $fileMatch = $actualFileHash -eq $oldHash
     $registryMatch = $actualRegistryHash -eq $oldHash
