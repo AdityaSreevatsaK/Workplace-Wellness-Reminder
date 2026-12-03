@@ -39,6 +39,19 @@ class RepositoryStructureTests(unittest.TestCase):
                 with self.subTest(document=name, target=path):
                     self.assertTrue(target.exists(), f"{name}: missing {path}")
 
+    def test_readme_notification_previews_are_valid_small_pngs(self):
+        import struct
+
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for name in ("water", "movement"):
+            path = f"assets/readme/reminder-{name}.png"
+            with self.subTest(image=path):
+                self.assertIn(f"]({path})", readme)
+                data = (ROOT / path).read_bytes()
+                self.assertLess(len(data), 16 * 1024)
+                self.assertTrue(data.startswith(bytes.fromhex("89504e470d0a1a0a")))
+                self.assertEqual(struct.unpack(">II", data[16:24]), (96, 96))
+
     def test_version_resources_match_build_and_pilot(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         m = re.search(

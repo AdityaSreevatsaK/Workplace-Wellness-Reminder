@@ -1,67 +1,55 @@
 # Workplace Wellness Reminder
 
-A small, offline Windows 11 tray utility that gently prompts hydration and movement. It runs as the current user, needs no cloud, account, telemetry, administrator rights or background service.
+A lightweight, offline **Windows 11** tray app for gentle water and movement reminders. No account, network connection, tracking, background service or administrator access is required.
 
-**Status:** unsigned v0.3.8 engineering prototype. **Not authorised for employee deployment.** CI verifies engineering behaviour, not publisher identity or organisation-specific security policies.
+> **Status:** Unsigned v0.3.8 engineering prototype. Not approved for employee distribution.
 
-## What it does
+## Reminders
 
-| | Water | Movement |
-| --- | --- | --- |
-| Default | Every 45 minutes, aligned to local midnight | Every 60 minutes, on the hour |
-| Examples | 20:15, 21:00, 21:45 | 20:00, 21:00, 22:00 |
-| Other choices | 30 / 45 / 60 minutes | 45 / 60 / 90 minutes |
-| Icon | Approved glass-and-droplet artwork | Approved stretching-worker artwork |
+| Hydration | Movement |
+| :---: | :---: |
+| ![Blue glass of water with a droplet](assets/readme/reminder-water.png) | ![Office worker stretching with one arm above his head](assets/readme/reminder-movement.png) |
+| Every **45 minutes**, aligned to midnight | Every **60 minutes**, on the hour |
+| For example, 8:15 pm, 9:00 pm, 9:45 pm | For example, 8:00 pm, 9:00 pm, 10:00 pm |
 
-When both fall due together, Windows receives **one** combined notification. Missed reminders are not queued after sleep, lock, pause, or Do Not Disturb. Windows controls the exact banner timing, appearance and notification sound.
+*These are previews of the approved notification illustrations, not screenshots of Windows banners. The icons are embedded in the application; the preview PNGs are documentation-only.*
 
-Right-click the tray icon to change intervals, pause for 15/30 minutes, disable either reminder, toggle **Windows-controlled notification sound**, preview each reminder, inspect status or exit. The familiar two-runner pixel-art **app/tray icon** remains unchanged. Vibration and a fixed-duration custom tone are **not** implemented.
+When both reminders are due together, you receive one combined notification. Missed reminders are not replayed after sleep, lock or pause. Windows decides when and how banners appear, including notification sound and Do Not Disturb behaviour.
 
-## Test locally
+### Controls
 
-Build with Visual Studio 2022 C++ tools, CMake and build-time Python 3:
+Right-click the tray icon to change reminder intervals, enable or disable either reminder, pause for 15 or 30 minutes, preview the notifications, toggle **Windows-controlled notification sound**, or exit.
 
-~~~powershell
+Water intervals: **30 / 45 / 60 minutes**. Movement intervals: **45 / 60 / 90 minutes**. The existing two-runner tray icon is unchanged. Vibration and a fixed-length custom tone are not supported.
+
+## Build and test
+
+Requires Visual Studio 2022 C++ tools, CMake and Python 3 (build-time icon generation only).
+
+```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 .\build\Release\WorkplaceWellnessReminder.exe
-~~~
+```
 
-For rapid UI checks, first exit the existing tray instance, then run:
+For quick notification testing, exit any existing tray instance and run:
 
-~~~powershell
+```powershell
 .\build\Release\WorkplaceWellnessReminder.exe --dev-test
-~~~
+```
 
-Developer mode uses **30 seconds (water) / 60 seconds (movement)**, without changing normal timing or saved intervals. For immediate manual checks, use **Preview hydration reminder** and **Preview movement reminder**. System Settings → Notifications controls whether Windows shows or sounds them.
+Developer mode uses **30 seconds for water** and **60 seconds for movement**, without changing normal settings. You can also use the tray's preview options immediately. Check **Windows Settings → System → Notifications** if a notification is suppressed.
 
-**Starting the EXE is not installation.** The separate per-user scripts in `deploy/` are only for approved testing, not an enterprise-grade installer. Do not bypass SmartScreen or organisation policy. See [pilot instructions](deploy/README-PILOT.md).
+Running the EXE does **not** install it or configure startup. The scripts in `deploy/` are reference tools for explicitly authorised testing, **not** an enterprise installer. See [pilot instructions](deploy/README-PILOT.md). Never bypass SmartScreen or workplace security controls.
 
-## Repository guide
+## Documentation
 
-| Path | Responsibility |
-| --- | --- |
-| `src/` | C++ Win32 tray/notifications, elapsed test scheduler and clock-aligned production scheduler |
-| `assets/` | Approved compact pixel-art icon sources and Windows manifest |
-| `tests/` | Pure C++/Python checks, native resource tests; `tests/windows/` for isolated Windows CI integration |
-| `tools/` | Build-time icon/PE tooling and optional resource measurement |
-| `deploy/` | Current-user reference install, detect, uninstall and signature verification, plus package guide |
-| `.github/workflows/` | Build, CodeQL, static analysis and unsigned prototype provenance |
-| `docs/` | Product requirements, architecture, development, verified test evidence, decisions and IT release gates |
+- [Architecture](docs/ARCHITECTURE.md) and [development/testing](docs/DEVELOPMENT.md)
+- [Product requirements](docs/PRD.md) and [design decisions](docs/DECISIONS.md)
+- [Test evidence](docs/TEST_REPORT.md) and [security remediation](docs/SECURITY_REMEDIATION.md)
+- [IT release checklist](docs/RELEASE_REVIEW.md) and [vulnerability reporting](SECURITY.md)
 
-The compiled app does **not** need Python, external images, network connectivity or a redistributable installer service.
+[Build CI](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/workflows/build.yml) · [Security CI](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/workflows/security.yml)
 
-## Documentation and security
-
-Read [architecture](docs/ARCHITECTURE.md), [product requirements](docs/PRD.md), [development/testing](docs/DEVELOPMENT.md), [test evidence](docs/TEST_REPORT.md), [security remediation](docs/SECURITY_REMEDIATION.md) and [IT release gates](docs/RELEASE_REVIEW.md). Architectural decision history is in [DECISIONS.md](docs/DECISIONS.md).
-
-For vulnerability reports, use [SECURITY.md](SECURITY.md) rather than publishing sensitive details in issues.
-
-**Release blockers remain:** IT-authorised Authenticode signing, trusted managed installation (the PowerShell helper has same-user race limits), protected release governance and independent Windows 11/EDR/VM acceptance. [Signing/deployment issue #2](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues/2) and [device/security issue #3](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues/3) are intentionally open. There is no employee rollout or claim of zero vulnerabilities.
-
-## Current CI baseline
-
-[Build and test](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/workflows/build.yml) · [Security analysis](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/workflows/security.yml)
-
-**v0.3.8 cleanup verified:** [Build and test #47164257009](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164257009) and [Security analysis #47164256933](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164256933) passed. This includes the documentation restructure, test relocations and safer instance-lock uninstall. Verify the latest Actions status after any later repository change. Artefacts are unsigned, time-limited engineering outputs, not signed releases.
+**Before any employee pilot:** IT-approved signing and managed deployment, protected release governance, and independent Windows 11/endpoint-security acceptance are still required. See [issue #2](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues/2) and [issue #3](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues/3).
