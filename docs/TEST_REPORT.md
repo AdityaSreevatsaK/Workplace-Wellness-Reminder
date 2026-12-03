@@ -32,3 +32,5 @@ After this cleanup passes, record the new run IDs and any constraints here. Do n
 ## v0.3.8 post-cleanup lock regression
 
 The updated uninstall helper now treats an active portable instance lock as a **non-fatal, retained** file; this prevents a partially completed uninstall from failing after the installed EXE and registry were already removed. Windows CI checks both paths: a free empty lock is deleted, while an in-use lock remains until the separate holder releases it. Results must be checked in the next build workflow; this description alone is not verification.
+
+**First locked-file CI attempt:** [run 47165942464](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47165942464) caught a PowerShell provider exception when removing a non-empty directory after retaining a locked file. Directory cleanup was changed to enumerate children and remove only verified-empty directories. The next CI run must confirm the fix.

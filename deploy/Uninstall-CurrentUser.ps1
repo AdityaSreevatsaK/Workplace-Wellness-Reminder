@@ -99,8 +99,18 @@ if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
         Write-Warning 'Unexpected instance-lock content was retained for manual review.'
     }
 }
-# Empty-directory removal only; unrelated files must survive.
-Remove-Item -LiteralPath $lockDir -ErrorAction SilentlyContinue
-# This fails safely if the directory contains files not owned by the installer.
-Remove-Item -LiteralPath $dir -ErrorAction SilentlyContinue
+# Avoid PowerShell provider errors from removing a non-empty directory.
+# Never use -Recurse: unknown user-owned files and active locks must survive.
+function Remove-EmptyDirectory([string]$path) {
+    if (-not (Test-Path -LiteralPath $path -PathType Container)) { return }
+    $children = @(Get-ChildItem -LiteralPath $path -Force -ErrorAction Stop)
+    if ($children.Count -gt 0) { return }
+    try {
+        Remove-Item -LiteralPath $path -ErrorAction Stop
+    } catch {
+        Write-Warning "Empty directory could not be removed; retained: $path"
+    }
+}
+Remove-EmptyDirectory $lockDir
+Remove-EmptyDirectory $dir
 Write-Output 'The verified per-user application was removed; no processes were terminated.'
