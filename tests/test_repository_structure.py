@@ -40,10 +40,16 @@ class RepositoryStructureTests(unittest.TestCase):
                     self.assertTrue(target.exists(), f"{name}: missing {path}")
 
     def test_readme_notification_previews_are_valid_small_pngs(self):
+        import hashlib
         import struct
 
+        # Derived exclusively from the previously approved reminder illustrations.
+        expected_hashes = {
+            "water": "af290d3d024072415df91ff188bfb42fc9cf3f4453deb052605166b6f9aa890d",
+            "movement": "b095d941937646e5fb1cd8d9d93d638f5a47a3d5f490bb11e54321a42d666bba",
+        }
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for name in ("water", "movement"):
+        for name, expected_hash in expected_hashes.items():
             path = f"assets/readme/reminder-{name}.png"
             with self.subTest(image=path):
                 self.assertIn(f"]({path})", readme)
@@ -51,6 +57,7 @@ class RepositoryStructureTests(unittest.TestCase):
                 self.assertLess(len(data), 16 * 1024)
                 self.assertTrue(data.startswith(bytes.fromhex("89504e470d0a1a0a")))
                 self.assertEqual(struct.unpack(">II", data[16:24]), (96, 96))
+                self.assertEqual(hashlib.sha256(data).hexdigest(), expected_hash)
 
     def test_version_resources_match_build_and_pilot(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
