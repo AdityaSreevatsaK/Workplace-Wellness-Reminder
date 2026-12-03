@@ -76,3 +76,10 @@ Consult the resulting Actions run and update observed outcomes afterwards.
 - Both automatic alerts and tray-menu **Preview water/movement** actions use the corresponding icon resource. A combined reminder remains one default-information alert.
 - **Pending until this source's CI completes:** final compiler, Python resource tests, Windows native resource tests and relevant static security analysis.
 - **Not CI-verifiable:** whether Windows 11 actually displays each embedded image in the toast/banner rather than its own application identity. That needs a real unlocked desktop test. There is no change to security/signing or organisational deployment status.
+
+## v0.3.7 clock-alignment and sound checks (awaiting CI)
+
+- New pure C++ tests: 9:00 pm shared slot, 45-minute water offsets, 90-minute intervals, starting at a boundary, duplicates, midnight, backward clock change, blocked/resumed slots and bounded wakeups.
+- Existing developer-mode 30s/60s and core scheduler regression tests must remain green.
+- Windows must compile with conditional NIIF_NOSOUND, retain SHQueryUserNotificationState and NIIF_RESPECT_QUIET_TIME; no direct sound or haptic playback.
+- Interactive Windows 11 audio, notification content and Do Not Disturb checks remain manual, outside headless CI.

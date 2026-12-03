@@ -16,6 +16,7 @@
 #include <shlobj.h>
 #include <wtsapi32.h>
 #include "ReminderScheduler.h"
+#include "ClockAlignedSchedule.h"
 #include "resource.h"
 
 #include <algorithm>
@@ -36,6 +37,7 @@ constexpr UINT kTrayMessage = WM_APP + 1;
 
 constexpr UINT ID_WATER_ENABLE = 100;
 constexpr UINT ID_MOVEMENT_ENABLE = 101;
+constexpr UINT ID_SOUND_ENABLE = 102;
 constexpr UINT ID_WATER_30 = 130;
 constexpr UINT ID_WATER_45 = 145;
 constexpr UINT ID_WATER_60 = 160;
@@ -56,9 +58,20 @@ enum class NotificationRequest { Sent, SessionInactive, WindowsRestricted, Shell
 enum class ReminderVisual { Standard, Water, Movement };
 
 using wellness::Clock;
+using wellness::ClockAlignedSchedule;
+using wellness::LocalWallTime;
 using wellness::ReminderKind;
 using wellness::ReminderScheduler;
 using wellness::Settings;
+
+LocalWallTime CurrentLocalWallTime() {
+    SYSTEMTIME time{};
+    GetLocalTime(&time);
+    return {static_cast<int>(time.wYear), static_cast<int>(time.wMonth),
+            static_cast<int>(time.wDay), static_cast<int>(time.wHour),
+            static_cast<int>(time.wMinute), static_cast<int>(time.wSecond),
+            static_cast<int>(time.wMilliseconds)};
+}
 
 DWORD ReadDword(const wchar_t* name, DWORD fallback) {
     DWORD value = fallback;
@@ -85,7 +98,7 @@ Settings LoadSettings() {
     return settings;
 }
 
-bool SaveSettings(const Settings& settings) {
+bool SaveSettings(const Settings& settings, bool soundEnabled) {
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegistryPath, 0, nullptr, 0,
                         KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) {
@@ -98,7 +111,8 @@ bool SaveSettings(const Settings& settings) {
     const bool ok = write(L"WaterMinutes", static_cast<DWORD>(settings.waterMinutes)) &&
                     write(L"MovementMinutes", static_cast<DWORD>(settings.movementMinutes)) &&
                     write(L"WaterEnabled", settings.waterEnabled ? 1U : 0U) &&
-                    write(L"MovementEnabled", settings.movementEnabled ? 1U : 0U);
+                    write(L"MovementEnabled", settings.movementEnabled ? 1U : 0U) &&
+                    write(L"SoundEnabled", soundEnabled ? 1U : 0U);
     RegCloseKey(key);
     return ok;
 }
@@ -107,7 +121,9 @@ class App {
 public:
     explicit App(Settings settings, bool developerMode)
         : scheduler_(Clock::now(), settings, developerMode),
-          developerMode_(developerMode) {}
+          wallClock_(CurrentLocalWallTime(), settings),
+          developerMode_(developerMode),
+          soundEnabled_(ReadDword(L"SoundEnabled", 1) != 0) {}
     void SetWindow(HWND hwnd) { hwnd_ = hwnd; }
 
     bool Start() {
@@ -169,7 +185,18 @@ public:
             return;
         }
         if (timerId != kTimerId) return;
-        const auto due = scheduler_.Advance(Clock::now());
+        const bool wasPaused = scheduler_.IsPaused();
+        auto due = scheduler_.Advance(Clock::now());
+        if (!developerMode_) {
+            const auto wall = CurrentLocalWallTime();
+            const auto settings = scheduler_.GetSettings();
+            if (wasPaused && !scheduler_.IsPaused()) {
+                wallClock_.SuppressCurrentSlot(wall, settings);
+            }
+            due = wallClock_.Poll(wall, settings,
+                                  scheduler_.IsSessionActive() &&
+                                  !scheduler_.IsPaused());
+        }
         if (due.water && due.movement) {
             ShowNotification(L"Hydration and movement break",
                              L"Drink some water, then take a short walk or stretch.");
@@ -179,6 +206,14 @@ public:
         } else if (due.movement) {
             ShowNotification(L"Movement reminder",
                              L"Stand up, walk a little or stretch for 1-2 minutes.", ReminderVisual::Movement);
+        }
+        CheckReminderTimer();
+    }
+
+    void OnWallClockChanged() {
+        if (!developerMode_) {
+            wallClock_.SuppressCurrentSlot(CurrentLocalWallTime(),
+                                           scheduler_.GetSettings());
         }
         CheckReminderTimer();
     }
@@ -201,6 +236,9 @@ public:
                 break;
             case ID_MOVEMENT_ENABLE:
                 scheduler_.SetEnabled(ReminderKind::Movement, !old.movementEnabled, now);
+                break;
+            case ID_SOUND_ENABLE:
+                soundEnabled_ = !soundEnabled_;
                 break;
             case ID_WATER_30: case ID_WATER_45: case ID_WATER_60:
                 scheduler_.SetInterval(ReminderKind::Water,
@@ -243,8 +281,13 @@ public:
             default:
                 return;
         }
+        if (!developerMode_) {
+            // No newly enabled interval should fire a stale same-minute slot.
+            wallClock_.SuppressCurrentSlot(CurrentLocalWallTime(),
+                                           scheduler_.GetSettings());
+        }
         if (command != ID_PAUSE_15 && command != ID_PAUSE_30 && command != ID_RESUME) {
-            if (!SaveSettings(scheduler_.GetSettings())) {
+            if (!SaveSettings(scheduler_.GetSettings(), soundEnabled_)) {
                 MessageBoxW(hwnd_,
                     L"Unable to save reminder preferences for the next sign-in.",
                     L"Workplace Wellness Reminder", MB_OK | MB_ICONWARNING);
@@ -325,7 +368,11 @@ private:
         // Resource icons returned by LoadIconW are shared, process-lifetime
         // handles and must not be destroyed. Windows still controls whether
         // the visual is shown as requested.
-        nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+        // Let Windows decide whether to play its configured notification
+        // sound. Never call PlaySound/Beep, which bypasses per-app sound and
+        // Do Not Disturb policy. The user can opt out from the tray.
+        const DWORD silentFlag = soundEnabled_ ? 0U : NIIF_NOSOUND;
+        nid.dwInfoFlags = NIIF_INFO | silentFlag | NIIF_RESPECT_QUIET_TIME;
         if (visual != ReminderVisual::Standard) {
             const WORD iconId = visual == ReminderVisual::Water
                 ? IDI_WELLNESS_WATER : IDI_WELLNESS_MOVEMENT;
@@ -333,7 +380,7 @@ private:
                                          MAKEINTRESOURCEW(iconId));
             if (nid.hBalloonIcon) {
                 nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON |
-                                  NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+                                  silentFlag | NIIF_RESPECT_QUIET_TIME;
             }
         }
         if (!lstrcpynW(nid.szInfoTitle, title, static_cast<int>(ARRAYSIZE(nid.szInfoTitle))) ||
@@ -345,7 +392,7 @@ private:
         // Retain the previously working stock icon as a safe fallback.
         if (nid.hBalloonIcon) {
             nid.hBalloonIcon = nullptr;
-            nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+            nid.dwInfoFlags = NIIF_INFO | silentFlag | NIIF_RESPECT_QUIET_TIME;
             if (Shell_NotifyIconW(NIM_MODIFY, &nid)) return NotificationRequest::Sent;
         }
         return NotificationRequest::ShellRejected;
@@ -405,18 +452,19 @@ private:
         }
         const auto settings = scheduler_.GetSettings();
         const wchar_t* mode = developerMode_ ? L"Developer (30/60 seconds)"
-                                            : L"Normal (saved intervals)";
+                                            : L"Clock-aligned (local time)";
         wchar_t details[1024]{};
         swprintf_s(details, ARRAYSIZE(details),
                    L"Mode: %ls\nWater: %d minutes (%ls)\n"
-                   L"Movement: %d minutes (%ls)\nPaused: %ls\n"
-                   L"Session: %ls\nWindows notifications: %ls\n\n"
+                   L"Movement: %d minutes (%ls)\nSound: %ls (Windows controlled)\n"
+                   L"Paused: %ls\nSession: %ls\nWindows notifications: %ls\n\n"
                    L"Executable: %ls\n\n"
                    L"Launching an .exe is not installation. "
                    L"Installation registers sign-in startup separately.",
                    mode,
                    settings.waterMinutes, settings.waterEnabled ? L"on" : L"off",
                    settings.movementMinutes, settings.movementEnabled ? L"on" : L"off",
+                   soundEnabled_ ? L"on" : L"off",
                    scheduler_.IsPaused() ? L"yes" : L"no",
                    scheduler_.IsSessionActive() ? L"active" : L"inactive",
                    osState, executable);
@@ -427,12 +475,22 @@ private:
     void SyncActive() {
         scheduler_.SetSessionActive(!locked_ && !disconnected_ && !suspended_,
                                     Clock::now());
+        if (!developerMode_) {
+            wallClock_.SuppressCurrentSlot(CurrentLocalWallTime(),
+                                           scheduler_.GetSettings());
+        }
         CheckReminderTimer();
     }
 
     bool RearmTimer() {
         KillTimer(hwnd_, kTimerId);
-        const auto wait = scheduler_.NextWakeDelay(Clock::now());
+        std::optional<wellness::Milliseconds> wait;
+        if (developerMode_ || scheduler_.IsPaused()) {
+            wait = scheduler_.NextWakeDelay(Clock::now());
+        } else if (scheduler_.IsSessionActive()) {
+            wait = ClockAlignedSchedule::NextWakeDelay(CurrentLocalWallTime(),
+                                                       scheduler_.GetSettings());
+        }
         if (!wait) return true;
         const auto maximum = static_cast<wellness::Milliseconds::rep>(
             std::numeric_limits<UINT>::max());
@@ -481,6 +539,8 @@ private:
             ID_MOVEMENT_ENABLE, L"Movement reminders");
         add(menu, MF_POPUP | (developerMode_ ? MF_GRAYED : 0),
             reinterpret_cast<UINT_PTR>(moveMenu), L"Movement interval");
+        add(menu, MF_STRING | (soundEnabled_ ? MF_CHECKED : 0),
+            ID_SOUND_ENABLE, L"Notification sound (Windows controlled)");
         add(menu, MF_SEPARATOR, 0, nullptr);
         add(menu, MF_STRING, ID_PAUSE_15, L"Pause for 15 minutes");
         add(menu, MF_STRING, ID_PAUSE_30, L"Pause for 30 minutes");
@@ -507,7 +567,9 @@ private:
 
     HWND hwnd_ = nullptr;
     ReminderScheduler scheduler_;
+    ClockAlignedSchedule wallClock_;
     bool developerMode_ = false;
+    bool soundEnabled_ = true;
     bool trayAdded_ = false;
     bool sessionRegistered_ = false;
     bool locked_ = false;
@@ -570,6 +632,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
         case WM_POWERBROADCAST:
             if (g_app) g_app->OnPowerEvent(wparam);
             return TRUE;
+        case WM_TIMECHANGE:
+            if (g_app) g_app->OnWallClockChanged();
+            return 0;
         case kTrayMessage:
             if (g_app) g_app->OnTrayEvent(lparam);
             return 0;

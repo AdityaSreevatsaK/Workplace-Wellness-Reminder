@@ -73,7 +73,7 @@ if (-not $KeepPreferences -and (Test-Path -LiteralPath $settings)) {
     # Delete only the preferences created by this version. Leave unknown
     # settings/values/subkeys intact, rather than removing the whole subtree.
     foreach ($name in @('WaterMinutes', 'MovementMinutes',
-                        'WaterEnabled', 'MovementEnabled')) {
+                        'WaterEnabled', 'MovementEnabled', 'SoundEnabled')) {
         Remove-ItemProperty -LiteralPath $settings -Name $name -ErrorAction SilentlyContinue
     }
 }

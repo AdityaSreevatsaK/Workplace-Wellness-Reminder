@@ -90,3 +90,12 @@ This repository is a **generic Windows wellness reminder prototype**, not an aut
 - `src/WindowsApp.cpp` uses `NIIF_USER | NIIF_LARGE_ICON` and `hBalloonIcon`, and falls back to `NIIF_INFO` if necessary; live reminders and user-triggered previews share the same notification path.
 - Windows toast presentation is controlled by the OS. Never claim screenshot-level appearance from headless CI tests. Verify in an interactive Windows 11 session through the two existing preview-menu actions.
 - Simultaneous hydration+movement events intentionally keep the single combined information notification to avoid multiple disruptive alerts.
+
+## Clock-aligned reminders and sound policy (v0.3.7)
+
+- Normal reminders are anchored to local midnight. 60-minute intervals are on the hour, including 9:00 pm; 45-minute intervals are 00:00, 00:45, 01:30 and so forth. Do not revert to launch-relative timers in normal mode.
+- Only the developer test mode retains elapsed-monotonic 30/60-second countdowns. Test the timing logic independently.
+- No missed reminders after launch, lock/sleep/resume, pause, quiet time or wall-clock changes. Normal mode may use one low-cost clock check per minute for time changes.
+- NIIF_NOSOUND must be conditional on the saved SoundEnabled preference. Never call PlaySound, Beep or any independent custom audio that could bypass Windows sound and Do Not Disturb settings.
+- Preserve approved water/stretch icons, original app icon, zero network/telemetry and IT signing/distribution gates.
+- Vibration and exact custom-tone duration are unsupported with the existing notification-area API. Do not claim otherwise.

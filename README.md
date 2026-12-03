@@ -2,11 +2,11 @@
 
 A lightweight, offline-first **Windows 11** background utility for optional water and movement reminders.
 
-> **Status: unsigned v0.3.5 security-remediation candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
+> **Status: unsigned v0.3.7 engineering candidate.** Not approved for workplace deployment. The repository is public and contains no employer/client material.
 
 ## MVP behaviour
 
-- Water reminder every **45 active minutes** by default; movement reminder every **60 active minutes**.
+- Water reminder every **45 clock-aligned minutes** by default; movement reminder **on the hour**, independently of when the app launches.
 - One tray icon and native Windows notifications, without a large application window.
 - Adjustable water interval (30/45/60 minutes) and movement interval (45/60/90 minutes).
 - Pause for 15 or 30 minutes, resume, disable either reminder, and preview both notifications.
@@ -14,7 +14,7 @@ A lightweight, offline-first **Windows 11** background utility for optional wate
 - The approved **pixel-art man and woman running in matching shirts, ties and formal trousers** as the application icon (Explorer/tray). A compact 96-pixel palette source is embedded as 16/32/48/256-pixel icons using Python standard-library code at build time; the installed application requires no Python.
 - Windows file metadata and a standard-user `asInvoker` manifest. **These do not sign or establish SmartScreen reputation.**
 - Explicit developer-only short-interval mode for testing: water **30 seconds**, movement **60 seconds**. Normal preferences remain unchanged.
-- Countdown stops when the session locks/disconnects or the computer sleeps. No backlog on resume.
+- Reminders are skipped when the session locks/disconnects, the device sleeps, or reminders are paused; no backlog on resume.
 - Honour Windows notification state, Do Not Disturb and presentation/full-screen activity.
 - Automatic sign-in startup only after approved per-user installation.
 - Local HKCU preferences. **No network, telemetry, tracking, AI, cloud backend or administrator requirement.**
@@ -150,3 +150,15 @@ The owner-approved **latest existing** pixel-art illustrations are now built int
 Windows supports a distinct custom balloon icon using `NIIF_USER` and `NOTIFYICONDATAW.hBalloonIcon`. The app falls back to `NIIF_INFO` when the resource is unavailable or Windows rejects the request. **Windows 10/11 notification surfaces may choose their own presentation**, so automated tests verify the embedded resources and notification wiring, not the actual appearance of a toast. Please use the existing tray-menu preview controls to verify the two images on an interactive Windows 11 desktop, with notifications permitted by OS settings.
 
 Source artwork is held in `assets/pixel-water.palette.b64` and `assets/pixel-stretch.palette.b64` and compiled into the EXE by `tools/generate_reminder_icons.py`. No image files are required alongside the application at runtime.
+
+## v0.3.7: Clock-aligned reminders and Windows-managed notification sound
+
+**Normal mode is anchored to Windows local time, not when the app started or was installed.** With the defaults, movement reminders occur at **9:00 pm, 10:00 pm, 11:00 pm** and so on. The 45-minute water schedule is anchored to midnight, for example **8:15 pm, 9:00 pm, 9:45 pm and 10:30 pm**. User-selected 30/60/90-minute intervals also align to local midnight. Actual display is best-effort, subject to Windows timers and notification settings.
+
+If both reminders coincide, the app sends **one combined notification**. It does not notify immediately on launch, and missed reminders are never delivered after sleep, lock, pause or quiet time. A time-zone or manually changed clock is handled with the Windows time-change message and a low-frequency recheck.
+
+**Sound:** enabled by default for Windows-managed notifications. Untick **Notification sound (Windows controlled)** in the tray menu to silence this app. Windows controls the per-app sound preference, volume, Do Not Disturb, presentation restrictions and actual sound duration. The app does not call PlaySound or emit a beep independently. An exact pleasant 0.5–1-second monotone cannot be guaranteed through the existing lightweight notification API. **Vibration is not implemented:** ordinary Windows 11 desktop hardware/notifications do not offer dependable cross-device haptics.
+
+**Developer testing remains unchanged:** launch with the --dev-test option for water after 30 seconds and movement after 60 seconds. These test intervals do not alter saved normal schedules.
+
+The previously approved reminder images and two-runner application icon are unchanged. Interactive Windows 11 testing remains necessary to hear and verify sounds. The executable is still an unsigned prototype and is not approved for workplace rollout.

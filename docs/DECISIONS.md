@@ -96,3 +96,14 @@ Alternatives considered:
 **Implementation:** Use `NOTIFYICONDATAW.hBalloonIcon` with `NIIF_USER | NIIF_LARGE_ICON` for water and movement. The same path services timed reminders and user-selected tray-menu previews; keep a stock information-icon fallback. Keep combined due events to a single notification to minimise disruption.
 
 **Constraints:** Build-time deterministic conversion only, no new runtime Python/PIL dependency, external image files, telemetry, network requests or elevation. Windows ultimately decides how its notification UI renders, so manual desktop verification is required.
+
+## ADR-010: Clock-aligned reminders and Windows-managed sound (v0.3.7)
+
+**Status:** implemented in source, pending live Windows 11 timing and audio verification.
+
+- The owner requested reminders such as **9:00 pm exactly on the clock**, rather than N minutes after installing or starting the process. This supersedes ADR-003 in normal mode only.
+- Normal slots are anchored to local midnight: 60 minutes on the hour, 45 minutes from 00:00, and user-selectable 30/60/90-minute intervals likewise aligned. The developer-only 30/60-second elapsed-time profile remains intact.
+- A pure C++ clock helper consumes each due slot once, avoids backlog after lock/sleep/pause and prevents clock-backward/DST duplicate alerts. Windows timers are best-effort, not real-time.
+- Let Windows play its configured notification audio when the app sound toggle is enabled. Remove NIIF_NOSOUND only for that choice; do not play audio independently because that could bypass per-app sound preferences or Do Not Disturb.
+- Windows controls sound style and duration. Exact half-second monotone audio and vibration are not guaranteed by the existing Shell_NotifyIcon API.
+- Preserve the original water/stretch/tray artwork and offline, standard-user security properties.

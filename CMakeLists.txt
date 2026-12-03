@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 if(POLICY CMP0091)
     cmake_policy(SET CMP0091 NEW)
 endif()
-project(WorkplaceWellnessReminder VERSION 0.3.6 LANGUAGES CXX)
+project(WorkplaceWellnessReminder VERSION 0.3.7 LANGUAGES CXX)
 
 # Static MSVC runtime avoids a separately deployed VC++ redistributable for the pilot.
 # Security fixes in that runtime require rebuilding and redistributing the executable.
@@ -14,7 +14,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(wellness_core STATIC src/ReminderScheduler.cpp)
+add_library(wellness_core STATIC src/ReminderScheduler.cpp src/ClockAlignedSchedule.cpp)
 target_include_directories(wellness_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 if(MSVC)
     target_compile_options(wellness_core PRIVATE /W4 /WX /guard:cf)
@@ -27,6 +27,9 @@ if(BUILD_TESTING)
     add_executable(scheduler_tests tests/scheduler_tests.cpp)
     target_link_libraries(scheduler_tests PRIVATE wellness_core)
     add_test(NAME reminder_scheduler COMMAND scheduler_tests)
+    add_executable(clock_schedule_tests tests/clock_schedule_tests.cpp)
+    target_link_libraries(clock_schedule_tests PRIVATE wellness_core)
+    add_test(NAME clock_aligned_reminders COMMAND clock_schedule_tests)
 endif()
 
 if(WIN32)
