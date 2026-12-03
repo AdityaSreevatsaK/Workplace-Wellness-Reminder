@@ -1,41 +1,27 @@
-# Product requirements: Workplace Wellness Reminder
+# Product requirements
 
-**Version:** 0.3.3 engineering hardening candidate. **Status:** no organisational deployment authorised; final user-device and IT reviews outstanding.
+**Product:** Workplace Wellness Reminder. **Status:** unsigned v0.3.8 engineering prototype, not approved for organisation-wide deployment.
 
-## Purpose
+## Purpose and scope
 
-Help employees remember to drink water and move periodically without a dedicated application window. IT-managed distribution is an intended route, not an approved one.
+An unobtrusive, lightweight, offline Windows 11 x64 per-user tray utility prompting employees to drink water and move regularly. Participation is voluntary. No employee tracking, employer/client branding, cloud, account, network API, admin rights or privileged service.
 
-## Requirements agreed
+## Agreed behaviour
 
-- Windows 11 x64 first; macOS deferred.
-- Launch on user sign-in after approved installation, and run only in the interactive session.
-- Default reminders after 45 active minutes for water, 60 for movement.
-- System tray controls: 30/45/60-minute water intervals; 45/60/90-minute movement intervals; enable/disable; pause 15/30 minutes; resume; preview both reminder types; test and exit.
-- Developer-only command-line test mode with 30-second water and 60-second movement timers; no persistent preference changes.
-- Concise, actionable notification content and small generic hydration and movement icons; no company branding or altered company logos.
-- Stop countdowns on session lock/disconnect/sleep; continue remaining active interval on unlock/reconnect/wake without a backlog.
-- Suppress notifications during presentations, full-screen, Windows Do Not Disturb or other OS-restricted states.
-- Use native notifications with no forced top-right positioning, network services, employee monitoring, analytics, AI or cloud storage.
-- Preferences local to current user. No elevation or background system service.
+- **Normal mode:** water defaults to every 45 minutes from local midnight; movement defaults to every 60 minutes on each clock hour. Choices: water 30/45/60; movement 45/60/90 minutes. Installation and process launch times do not move these boundaries.
+- **Developer mode:** `--dev-test` water 30 seconds and movement 60 seconds; no production preference changes.
+- Separate approved water-glass/droplet and stretching-worker notification artwork; approved two-runner app/tray icon unchanged. One combined message if both due simultaneously.
+- Tray options: enable/disable both types independently, choose intervals, pause 15/30 minutes, resume, preview both notifications, toggle Windows-managed sound and inspect status/exit.
+- Windows notification quiet/presentation/Do Not Disturb policy always wins. No notifications during lock/disconnect/suspend, no replay of missed intervals, and no direct audio or vibration output. Windows chooses the notification sound duration.
+- Settings persisted only to `HKCU\Software\WorkplaceWellnessReminder`; explicit sign-in startup belongs only to optional per-user reference installation.
+- Run only while the signed-in user's session is active, with near-zero idle CPU overhead and minimal local resources.
 
-## Non-functional requirements
+## Engineering and release acceptance
 
-1. Idle processing event-driven. Measure CPU, RAM, disk size, wake-ups, startup and battery usage on Windows 11 before approval.
-2. No user identifiable metrics or behavioural monitoring.
-3. Automated core scheduling tests and Windows native build/test workflow.
-4. Document software signing, endpoint security, install, uninstall and controlled rollback for IT review.
-5. Respect notification accessibility and notification policy.
+Automated Linux/Windows C++ tests, static analysis, sanitisers, icon/resource checks, installer/rollback safety and unsigned artefact/provenance checks must pass on the reviewed commit. Real Windows 11 devices must verify startup, sound/DND, notification appearance, lock/sleep/RDP, Explorer recovery, accessibility, network absence and full-day footprint.
 
-## Acceptance criteria (currently unverified on target device)
+**Release blockers:** independently verified publisher/signing identity, protected build/release governance, managed enterprise installer instead of the race-prone PowerShell reference helpers, endpoint protection review and independent human acceptance. CI success does **not** approve rollout.
 
-- Reminders appear at configured active intervals when Windows permits them.
-- No notifications on locked or sleeping laptops or bursts after unlock.
-- Preference controls persist; pause and restart behave as documented.
-- Single process, reliable start, tray resilience after Explorer restart, clean uninstall.
-- A full workday stability and resource-measurement exercise demonstrates acceptable footprint, with actual figures recorded.
-- Voluntary pilot only after relevant IT and information-security approvals.
+## Out of scope
 
-## Deferred
-
-macOS; advanced working-hour schedules; updates; central management; calendar integration; company-logo animation/personification; bypassing presentation controls; tracking employee behaviour; leaderboard; employee data store; organisation-wide deployment.
+macOS, custom audio that bypasses Windows policies, vibration, real-time clock guarantees, automatic self-update, remote control, central employee analytics, calendar integration, company identity and unattended organisation-wide distribution.

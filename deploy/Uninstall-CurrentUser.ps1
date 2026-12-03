@@ -77,6 +77,24 @@ if (-not $KeepPreferences -and (Test-Path -LiteralPath $settings)) {
         Remove-ItemProperty -LiteralPath $settings -Name $name -ErrorAction SilentlyContinue
     }
 }
+# The native instance lock lives outside the installer-owned EXE directory.
+# Remove only its known empty regular lock file, and never recursively delete
+# other files which may belong to this user or a future application version.
+$lockDir = Join-Path $env:LOCALAPPDATA 'WorkplaceWellnessReminder'
+$lockFile = Join-Path $lockDir 'instance.lock'
+Assert-NoReparseAncestors $lockFile
+if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
+    $file = Get-Item -LiteralPath $lockFile -Force -ErrorAction Stop
+    if ($file.Length -eq 0 -and
+        ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {
+        # Refuse removal if another running copy still has the file locked.
+        Remove-Item -LiteralPath $lockFile -Force -ErrorAction Stop
+    } else {
+        Write-Warning 'Unexpected instance-lock content was retained for manual review.'
+    }
+}
+# Empty-directory removal only; unrelated files must survive.
+Remove-Item -LiteralPath $lockDir -ErrorAction SilentlyContinue
 # This fails safely if the directory contains files not owned by the installer.
 Remove-Item -LiteralPath $dir -ErrorAction SilentlyContinue
 Write-Output 'The verified per-user application was removed; no processes were terminated.'

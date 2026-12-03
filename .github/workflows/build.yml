@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   core-linux:
     runs-on: ubuntu-latest
@@ -46,7 +49,7 @@ jobs:
       - name: Parse installer scripts
         shell: pwsh
         run: |
-          $scripts = @('deploy/Install-CurrentUser.ps1', 'deploy/Uninstall-CurrentUser.ps1', 'deploy/Test-Install-RoundTrip.ps1', 'deploy/Test-Install-Negative.ps1', 'deploy/Test-Process-CI.ps1', 'deploy/Test-Upgrade-Rollback.ps1', 'deploy/Detect-CurrentUser.ps1', 'deploy/Test-Window-Messages-CI.ps1', 'deploy/Verify-TrustedPackage.ps1', 'deploy/Test-Signature-Gate-CI.ps1')
+          $scripts = @(Get-ChildItem -Path 'deploy/*.ps1', 'tests/windows/*.ps1', 'tools/*.ps1' -File | Select-Object -ExpandProperty FullName)
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -78,16 +81,16 @@ jobs:
           Get-FileHash -Path $binary -Algorithm SHA256 | Format-List
       - name: Verify invalid and unowned install requests
         shell: pwsh
-        run: ./deploy/Test-Install-Negative.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+        run: ./tests/windows/Test-Install-Negative.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Verify install, startup and uninstall in isolated CI account
         shell: pwsh
-        run: ./deploy/Test-Install-RoundTrip.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+        run: ./tests/windows/Test-Install-RoundTrip.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Verify upgrade rollback and unrelated-process safety
         shell: pwsh
-        run: ./deploy/Test-Upgrade-Rollback.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+        run: ./tests/windows/Test-Upgrade-Rollback.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Exercise Windows message isolation and legacy mutex defence
         shell: pwsh
-        run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
+        run: ./tests/windows/Test-Window-Messages-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe
       - name: Build the full Win32 target with MSVC AddressSanitizer
         shell: pwsh
         run: |
@@ -106,10 +109,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Sanitised Windows tests failed.' }
       - name: Exercise sanitised Win32 executable
         shell: pwsh
-        run: ./deploy/Test-Window-Messages-CI.ps1 -ExecutablePath ./build-asan/Release/WorkplaceWellnessReminder.exe
+        run: ./tests/windows/Test-Window-Messages-CI.ps1 -ExecutablePath ./build-asan/Release/WorkplaceWellnessReminder.exe
       - name: Observe native process resources on Windows CI
         shell: pwsh
-        run: ./deploy/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
+        run: ./tests/windows/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
       - name: Package optional unsigned pilot installer
         shell: pwsh
         run: |
@@ -133,7 +136,7 @@ jobs:
           if ((Get-ChildItem -Path $target -File).Count -ne 6) { throw 'Incomplete pilot package' }
       - name: Verify unsigned artefacts fail the IT release trust gate
         shell: pwsh
-        run: ./deploy/Test-Signature-Gate-CI.ps1 -PackageDirectory ./build/pilot-package
+        run: ./tests/windows/Test-Signature-Gate-CI.ps1 -PackageDirectory ./build/pilot-package
       - name: Upload optional unsigned pilot installer
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node.js 24)

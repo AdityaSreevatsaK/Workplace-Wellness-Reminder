@@ -5,8 +5,8 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Negative tests require isolated Windows GitHub Actions.'
 }
-$install = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
-$uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
+$install = Join-Path $PSScriptRoot '../../deploy/Install-CurrentUser.ps1'
+$uninstall = Join-Path $PSScriptRoot '../../deploy/Uninstall-CurrentUser.ps1'
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder'
 $dest = Join-Path $folder 'WorkplaceWellnessReminder.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'

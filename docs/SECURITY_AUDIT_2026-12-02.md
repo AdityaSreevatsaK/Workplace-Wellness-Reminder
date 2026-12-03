@@ -1,3 +1,5 @@
+> **Historical security assessment dated 2 December 2026.** Findings and CI statuses below describe earlier revisions. See [current remediation register](SECURITY_REMEDIATION.md), [current test evidence](TEST_REPORT.md) and [IT release gates](RELEASE_REVIEW.md). No employee deployment was authorised.
+
 # Independent engineering security and resilience audit
 
 **Date:** 2 December 2026  

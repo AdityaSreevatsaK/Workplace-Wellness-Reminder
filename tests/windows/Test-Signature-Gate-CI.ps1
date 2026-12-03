@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Signature rejection test requires isolated Windows CI.'
 }
-$verification = Join-Path $PSScriptRoot 'Verify-TrustedPackage.ps1'
+$verification = Join-Path $PSScriptRoot '../../deploy/Verify-TrustedPackage.ps1'
 $rejected = $false
 try {
     & $verification -PackageDirectory $PackageDirectory -ExpectedSignerThumbprint ('A' * 40)

@@ -5,8 +5,8 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Upgrade tests require isolated Windows GitHub Actions.'
 }
-$install = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
-$uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
+$install = Join-Path $PSScriptRoot '../../deploy/Install-CurrentUser.ps1'
+$uninstall = Join-Path $PSScriptRoot '../../deploy/Uninstall-CurrentUser.ps1'
 $dest = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
@@ -112,6 +112,10 @@ try {
     }
     & $uninstall
     Assert-Canary
+    $lockFile = Join-Path $env:LOCALAPPDATA 'WorkplaceWellnessReminder/instance.lock'
+    if (Test-Path -LiteralPath $lockFile) {
+        throw 'Uninstallation left its native single-instance lock file behind.'
+    }
     $futureValue = (Get-ItemProperty -Path $settings -Name FuturePreference).FuturePreference
     if ($futureValue -ne 'PRESERVE') { throw 'Uninstaller removed an unknown preference' }
     if ((Get-ItemProperty -Path $settings -Name WaterMinutes -ErrorAction SilentlyContinue)) {

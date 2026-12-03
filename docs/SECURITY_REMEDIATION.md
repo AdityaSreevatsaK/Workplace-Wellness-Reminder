@@ -1,39 +1,19 @@
-# Deep Research security findings: remediation and release gates
+# Security remediation register
 
-**Source assessment:** _Security Assessment of Workplace Wellness Reminder v0.3.4_,
-provided 2 December 2026. **Assessment baseline:** commit
-\`3d0b329b37b24d248dcf0efafdd2d1d5c8b72d3a9ee8a7ffbe821246f10cab98\`.
-**Implementation target:** v0.3.5, unsigned engineering candidate.
+**Review basis:** independent v0.3.4 research and subsequent v0.3.5–0.3.7 engineering hardening. **Candidate:** v0.3.8, unapproved for workplace release. This is an evidence register, not a claim that the software has no vulnerabilities.
 
-## Finding dispositions
+| Threat / concern | Mitigation or current disposition |
+| --- | --- |
+| Unsigned executable and scripts | **Release blocker:** obtain an IT-approved signing identity and verify all distributed files before a workplace pilot. No signing keys in CI. |
+| Same-user reparse/TOCTOU in reference PowerShell install | Best-effort ancestor checks and hash/ownership validation; **release blocker:** managed installation must replace race-prone scripts. |
+| Predictable named mutex and spoofable WM_COMMAND | Replaced with a per-user file lock and direct menu dispatch; isolated CI injection regression. Same-user denial of service is still possible. |
+| DLL search/order hijacking | System32-only DLL search policy, direct PE import validation and binary security mitigation flags. Independent dynamic VM/EDR test remains. |
+| Incomplete C++/PowerShell scanning | MSVC /analyze, CodeQL C++, Clang/Linux ASan/UBSan, Windows ASan, PSScriptAnalyzer. Review actual Code Scanning alert state separately. |
+| CI dependency and provenance risk | SHA-pinned Actions, read-only checkout, no ordinary PR binary uploads, scoped main-branch attestation. GitHub governance and release keys need owner/IT control. |
+| Installer damage/data loss | Reject unknown/modified files, refuse running installed executable, preserve unknown HKCU data, test injected rollback. Sudden-loss transactions are not atomic. |
+| OS notification/audio policies | Check Windows user-notification state, session/power status, respect quiet time and use OS-managed sound only. Real-device policy tests remain. |
+| False security or performance claims | Automated CI cannot prove no exploits, sound UX, DND suppression across enterprise policies, energy impact or IT approval. |
 
-| Finding | Disposition | Evidence / outstanding risk |
-|---|---|---|
-| High: unsigned distribution and unauthenticated publisher | **BLOCKED, IT-owned** | Optional installer signer pin and an unsigned-package rejection gate are implemented, but the executable and scripts remain unsigned. IT must provide legitimate Authenticode signing, trusted identity, certificate custody and distribution. No SmartScreen/EDR bypass. |
-| Medium: same-user reparse/TOCTOU path races | **Partially mitigated; workplace blocker remains** | PowerShell checks source/destination ancestors and rejects junction inputs; source/destination may still be replaced between operations. Managed package or native handle-based deployment is required for stronger guarantees. |
-| Low–medium: predictable named mutex | **Code fixed; dynamic CI test required** | Replaced historical named mutex with a per-user exclusive file lock, automatically released after termination. Same-user processes can still deny availability, not privilege escalation. |
-| Low: spoofable WM_COMMAND | **Code fixed; dynamic CI test required** | Menu selections use \`TPM_RETURNCMD\` and direct dispatch; hidden window no longer accepts WM_COMMAND changes/exit. Same-user tray/session/timer message nuisance is not eliminated. |
-| Low: unrestrained DLL search | **Code fixed; desktop test required** | Process calls \`SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)\` at startup. Import allow-list retained. Dynamic decoy-DLL testing on clean Windows still recommended. |
-| Medium: incomplete CI provenance/governance | **Partially implemented** | A separate main-branch-only GitHub build attestation job, pinned actions and CODEOWNERS added. Ruleset enforcement, required independent review, secure release tags, signing workflow and secret policy require repository-owner/IT action. |
-| Coverage: no full Win32 dynamic sanitiser and C++/PS SAST | **Automated checks added; first run pending** | CI builds/runs Windows-native AddressSanitizer smoke, CodeQL C++ scanning and pinned PSScriptAnalyzer; verify actual successful jobs and investigate findings. |
-| Coverage: missing adversarial VM and network observation | **OPEN** | Real Windows 11 VM tests needed: file races, message fuzzing, DLL decoys, crash consistency, EDR, network trace, battery, lock/sleep and sign-in. |
+**Open work:** [trusted publisher/installer issue #2](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues/2), [real Windows security/UX acceptance #3](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues/3). For the dated original review, see [SECURITY_AUDIT_2026-12-02.md](SECURITY_AUDIT_2026-12-02.md). For test results, see [TEST_REPORT.md](TEST_REPORT.md).
 
-## Release-blocking acceptance criteria
-
-1. **Source checks**: all Windows, Linux, CodeQL and PowerShell security jobs pass at the reviewed source SHA; triage any high/critical findings.
-2. **Publisher identity**: IT signs final EXE *and* any distributed scripts. An independent verifier rejects unsigned, altered and wrong-publisher files. No signing key in ordinary CI or PR workflows.
-3. **Traceable provenance**: attestation verifies the exact distributed binary hash against the reviewed repository and protected workflow/commit. The attestation does **not** substitute for Authenticode.
-4. **Deployment**: IT selects, packages, tests and approves a trusted Win32/MSI/MSIX/Intune-compatible route. The per-user PowerShell scripts are engineering references, not final release trust boundaries.
-5. **Repository controls**: protected master and release tags, enforced review by an actual second reviewer, no unsafe force pushes, protected signing/release environment. CODEOWNERS alone does not enforce reviews.
-6. **Clean-room Windows 11 verification**: normal/short reminders, sign-in, lock/sleep/Explorer/RDP, test of malicious local messages and junctions, outbound network trace, acceptable sustained CPU/memory/battery and accessibility.
-7. **Independent IT/security review**: actual signed package and endpoint controls approved without bypassing SmartScreen, WDAC, AppLocker or EDR.
-
-## Test evidence policy
-
-The 0.3.4 [baseline CI](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/46825913578) passed previously.
-A successful v0.3.5 workflow is required to assert the **new** code and checks pass.
-Tests of a user-session process under hosted Windows CI do not establish behaviour
-on a managed employee laptop.
-
-**Disposition:** no organisational or employee deployment authorised.
-Zero exploitable vulnerabilities cannot be guaranteed by source audit or CI.
+The current release remains an unsigned prototype and must not be promoted to production without an independent, documented IT/security decision.

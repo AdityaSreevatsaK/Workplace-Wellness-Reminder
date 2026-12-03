@@ -5,8 +5,8 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Install test requires an isolated Windows GitHub Actions runner.'
 }
-$install = Join-Path $PSScriptRoot 'Install-CurrentUser.ps1'
-$uninstall = Join-Path $PSScriptRoot 'Uninstall-CurrentUser.ps1'
+$install = Join-Path $PSScriptRoot '../../deploy/Install-CurrentUser.ps1'
+$uninstall = Join-Path $PSScriptRoot '../../deploy/Uninstall-CurrentUser.ps1'
 $dest = Join-Path $env:LOCALAPPDATA 'Programs\WorkplaceWellnessReminder\WorkplaceWellnessReminder.exe'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $marker = 'HKCU:\Software\WorkplaceWellnessReminder\Installation'
@@ -26,7 +26,7 @@ try {
     }
     $startup = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction Stop).WorkplaceWellnessReminder
     if ($startup -ne ('"' + $dest + '"')) { throw 'Incorrect sign-in startup' }
-    $detect = Join-Path $PSScriptRoot 'Detect-CurrentUser.ps1'
+    $detect = Join-Path $PSScriptRoot '../../deploy/Detect-CurrentUser.ps1'
     $version = (Get-Item -LiteralPath $source).VersionInfo.ProductVersion
     $PSNativeCommandUseErrorActionPreference = $false
     & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -File $detect -ExpectedVersion $version | Out-Null
@@ -39,7 +39,7 @@ if ((Test-Path $dest) -or (Test-Path $marker) -or
     (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction SilentlyContinue)) {
     throw 'Uninstall left an executable, ownership record or startup entry.'
 }
-$detect = Join-Path $PSScriptRoot 'Detect-CurrentUser.ps1'
+$detect = Join-Path $PSScriptRoot '../../deploy/Detect-CurrentUser.ps1'
 $PSNativeCommandUseErrorActionPreference = $false
 & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -File $detect | Out-Null
 if ($LASTEXITCODE -ne 1) { throw 'Deployment detection did not clear after uninstall.' }

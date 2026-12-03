@@ -1,109 +1,43 @@
-# Architecture decisions (MVP v0.2)
+# Architecture decisions
 
-## ADR-001: Native C++17 Win32 utility
+These decisions describe the **current implementation**. Older alternatives and superseded decisions remain available in Git history.
 
-**Status:** provisional until Windows 11 validation.
+### ADR-001: Native C++17 Win32
 
-Chosen: a hidden Win32 message window, an event-driven one-shot timer, notification-area icon and session/power messages. Scheduler is portable C++17.
+A hidden message window, tray icon and one-shot Windows timers provide a small standard-user executable. Linux-compatible scheduling logic lives in `src/ReminderScheduler.*` (developer mode) and `src/ClockAlignedSchedule.*` (normal mode). Electron/WinUI or a service would add unnecessary runtime/deployment overhead at MVP scale.
 
-Alternatives considered:
-- C# / .NET: easier Windows development, but brings managed runtime dependency and potentially higher private memory.
-- WinUI / Windows App SDK: modern notification APIs, but additional runtime and packaging complexity.
-- Electron: disproportionate overhead for two timers and tray menu.
-- Rust / Go native: viable, but further integration complexity is not justified without measured benefits.
+### ADR-002: Offline and private
 
-**Risk:** legacy notification-area information balloons might not provide the expected Windows 11 banner experience. Verify on a real device before choosing a modern notification implementation.
+No network/client/server, cloud, account, tracking, analytics, elevated process or logging of employee behaviour. Store only user preferences in HKCU. System notifications are the UI; no forced placement or presentation-mode override.
 
-## ADR-002: No service, network or telemetry
+### ADR-003: Clock-aligned production timing (supersedes active countdown)
 
-**Status:** accepted.
+Normal scheduling anchors intervals to local midnight: water 45-minute and movement 60-minute defaults, with choices as documented in [PRD.md](PRD.md). Missed slots are not queued. Previously implemented **active-time** production countdowns were superseded by the owner's clock-time requirement in v0.3.7. The monotonic scheduler remains the basis of developer test mode.
 
-- Run in the signed-in user's interactive session. Do not request elevation.
-- Local settings in HKCU. No central tracking, cloud dependency, network calls or behaviour logging.
-- Do not override Windows Do Not Disturb, presentation modes or enterprise policy.
-- IT-managed deployment must be reviewed and approved separately.
+### ADR-004: Distinct developer mode
 
-## ADR-003: Active-time countdowns, not clock-time alerts
+The optional `--dev-test` argument replaces intervals in memory only (30s water, 60s movement), retaining persisted normal settings. It must never be registered for automatic sign-in startup.
 
-**Status:** accepted.
+### ADR-005: Native Windows notification policy
 
-- Use a monotonic clock for intervals.
-- Lock/disconnect/suspend freezes active countdown; unlock/reconnect/resume continues remaining time.
-- Manual pause restarts a full interval once the pause ends; no stale backlog or immediate notifications.
-- No repeated polling; timers are armed only for the next relevant event.
+Use `Shell_NotifyIconW` with `SHQueryUserNotificationState`, session/power checks and `NIIF_RESPECT_QUIET_TIME`. Only Windows may play notification sounds, with `NIIF_NOSOUND` when the user has disabled sound. A fixed custom tone and cross-device haptics are not supported by this API.
 
-## ADR-004: Deployment remains a controlled pilot
+### ADR-006: Owner-approved pixel-art assets
 
-**Status:** accepted.
+Embed the two-runner app/tray icon and separate water/stretching notification icons through deterministic build-time Python standard-library conversion of compact palette sources in `assets/`. Keep the EXE independent of external image files/Python.
 
-- CI publishes an unsigned artefact for verification, never auto-installs on employee machines.
-- Per-user install/uninstall scripts are a reference implementation, not a managed release.
-- Signing, packaging, IT review, endpoint security, adoption and performance must be validated before organisation-wide use.
+### ADR-007: Standard-user identity, not publisher trust
 
-## ADR-005: Developer test mode, not a configurable production interval
+Embed version metadata and one `asInvoker` manifest. Enable compiler/linker mitigation flags (CFG/ASLR/NX), safe DLL search and a file-based per-user instance lock. Resource metadata does not establish a verified publisher: signing and endpoint trust remain external gates.
 
-**Status:** accepted for v0.2.
+### ADR-008: Reference installation only
 
-- Launch with `--dev-test` for water reminders at 30 seconds and movement reminders at 60 seconds.
-- The scheduler's test profile is in-memory only; persisted user interval settings stay intact.
-- Visibly label the mode in the tray menu/tooltip and disable normal interval selection while it is active.
-- Simulated-clock unit tests verify long production intervals without sleeping for 45 or 60 minutes.
-- Do not include the flag in installed startup entries or IT-managed deployment.
+Per-user PowerShell helpers validate hashes/ownership, refuse unknown/reparse-point paths, preserve other processes/registry data and attempt rollback. Their same-user race limitations remain. Real workplace deployment requires a trusted IT-managed package and independently verified Authenticode signing.
 
-## ADR-006: Draw simple icons in memory
+### ADR-009: Verification and provenance
 
-**Status:** provisional until visual verification on Windows 11.
+Windows/Linux CI, CodeQL, PSScriptAnalyzer, sanitiser tests, simulated clock tests and protected unsigned artefact provenance are engineering checks, **not** independent certification or employee permission. Preserve clean-VM and real-device acceptance requirements.
 
-- Native Shell_NotifyIconW notifications remain unchanged, using a water-glass glyph and walking-person glyph with different colours.
-- Two 32-pixel icons are rendered once at startup, without image assets, runtime dependencies or company branding.
-- Notification icon handling uses NIIF_USER when an icon is available and falls back to NIIF_INFO when not.
-- Actual appearance depends on the Windows notification implementation and must be checked on a target laptop.
-- Do not invent or transform an employer logo until its use is explicitly approved.
+### ADR-010: Documentation and test isolation
 
-## ADR-007: Build-time icon and version resources (v0.3)
-
-**Status:** implemented in source; Windows CI and visual acceptance required.
-
-- Embed an original two-runner application symbol and standard `VS_VERSION_INFO` resource. Preserve different hydration and movement reminder icons.
-- Generate a multi-resolution ICO using a build-time Python standard-library script; no image libraries or Python runtime are deployed with the executable.
-- Embed one explicit `asInvoker` Windows manifest, disabling the MSVC-generated duplicate.
-- Do not claim a legal or organisational publisher using `CompanyName` without approval. Only Authenticode signing can assert certificate-backed publisher identity, and it does not guarantee SmartScreen reputation.
-- Keep the utility offline, event-driven, single-process and IT-approval gated.
-
-## ADR-008: Approved pixel-art icon (v0.3.1)
-
-**Status:** accepted; automated binary integration and Windows visual verification required.
-
-- Replace the disliked programmatically drawn two-silhouette app identity with the approved pixel-art two-runner badge: a man and woman wearing formal trousers, shirts and ties.
-- Retain a compact 96-pixel, 48-colour, transparent palette representation of the approved icon as `assets/pixel-runners.palette.b64`. This is an optimised icon derivative, not the original full-resolution PNG.
-- Build a 16/32/48/256-pixel Windows ICO using a deterministic standard-library-only build tool. No runtime processing or additional dependencies.
-- Remove the obsolete procedural SVG and test the source checksum so it cannot silently revert.
-- Preserve distinct water and movement notification icons. Keep code signing and SmartScreen trust separate from visual design.
-
-## ADR-009: Restore standard Windows notification icon and expose diagnostics (v0.3.2)
-
-**Status:** implemented in source, pending Windows visual verification.
-
-- Separate application identity from notification content: preserve approved pixel-art ICO for Explorer and tray; use reliable standard `NIIF_INFO` for reminder notifications, rather than custom `NIIF_USER` `hBalloonIcon` graphics.
-- Existing short water/movement messages remain distinct. Avoid modern notification frameworks and any new runtime dependencies until justified by verified behaviour.
-- Expose **Status and diagnostics** only from the tray. Normal reminders stay non-modal and respect Windows quiet/presentation/lock restrictions. Do not promise the banner appeared merely because Shell_NotifyIcon returned success.
-- Per-user installer verifies startup registration and gives an explicit success confirmation when interactive, with a `-Quiet` option for authorised IT automation. Launching an extracted EXE remains portable, with no installation.
-
-## v0.3.6: Separate water and stretching reminder icons
-
-**Decision:** Incorporate the two already-approved, latest pixel-art graphics into Windows notification **balloon icon** resources. Do not replace the previously approved two-runner executable/tray icon.
-
-**Implementation:** Use `NOTIFYICONDATAW.hBalloonIcon` with `NIIF_USER | NIIF_LARGE_ICON` for water and movement. The same path services timed reminders and user-selected tray-menu previews; keep a stock information-icon fallback. Keep combined due events to a single notification to minimise disruption.
-
-**Constraints:** Build-time deterministic conversion only, no new runtime Python/PIL dependency, external image files, telemetry, network requests or elevation. Windows ultimately decides how its notification UI renders, so manual desktop verification is required.
-
-## ADR-010: Clock-aligned reminders and Windows-managed sound (v0.3.7)
-
-**Status:** implemented in source, pending live Windows 11 timing and audio verification.
-
-- The owner requested reminders such as **9:00 pm exactly on the clock**, rather than N minutes after installing or starting the process. This supersedes ADR-003 in normal mode only.
-- Normal slots are anchored to local midnight: 60 minutes on the hour, 45 minutes from 00:00, and user-selectable 30/60/90-minute intervals likewise aligned. The developer-only 30/60-second elapsed-time profile remains intact.
-- A pure C++ clock helper consumes each due slot once, avoids backlog after lock/sleep/pause and prevents clock-backward/DST duplicate alerts. Windows timers are best-effort, not real-time.
-- Let Windows play its configured notification audio when the app sound toggle is enabled. Remove NIIF_NOSOUND only for that choice; do not play audio independently because that could bypass per-app sound preferences or Do Not Disturb.
-- Windows controls sound style and duration. Exact half-second monotone audio and vibration are not guaranteed by the existing Shell_NotifyIcon API.
-- Preserve the original water/stretch/tray artwork and offline, standard-user security properties.
+`README.md` remains a concise current entry point. Canonical architecture, product requirements, developer testing, test results and release decisions live in `docs/`. Windows test-only PowerShell scripts live in `tests/windows/`, not the deployable `deploy/` folder.

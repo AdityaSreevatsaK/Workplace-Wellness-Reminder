@@ -6,6 +6,9 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   codeql-windows-cpp:
     # The upload requires security-events:write, so never give that permission
@@ -43,6 +46,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Install-Module -Name PSScriptAnalyzer -RequiredVersion '1.24.0' -Repository PSGallery -Scope CurrentUser -Force -ErrorAction Stop
           Import-Module PSScriptAnalyzer -RequiredVersion '1.24.0' -ErrorAction Stop
-          $findings = @(Invoke-ScriptAnalyzer -Path './deploy' -Recurse -Severity Error)
+          $findings = @(
+            Invoke-ScriptAnalyzer -Path './deploy' -Recurse -Severity Error
+            Invoke-ScriptAnalyzer -Path './tests/windows' -Recurse -Severity Error
+            Invoke-ScriptAnalyzer -Path './tools/Measure-Resources.ps1' -Severity Error
+          )
           $findings | Format-Table ScriptName, Line, RuleName, Message -Wrap
           if ($findings.Count -gt 0) { throw "PSScriptAnalyzer reported $($findings.Count) error(s)." }
