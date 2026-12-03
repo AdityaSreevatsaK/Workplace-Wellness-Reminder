@@ -1,8 +1,8 @@
 # Automated test evidence
 
-**Current candidate:** v0.3.8 (repository cleanup and safe instance-lock uninstall). **Pending:** new CI verification for the cleanup commit. Do not reuse a prior green run as proof for new code.
+**Current candidate:** v0.3.8 (repository cleanup and safe instance-lock uninstall). **Verified source:** commit [983a297](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/983a2971096c493c8f6815d7a2d085172ec89813eb5caad1f13a2f01a4198872), [Build and test #47164257009](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164257009) and [Security analysis #47164256933](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164256933), all passed. A subsequent governance-only change must also pass CI on its own SHA.
 
-## Most recent successful pre-cleanup baseline (v0.3.7)
+## Previous successful baseline (v0.3.7)
 
 - [Build and test #47142514501](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47142514501): Linux/Windows builds and CTest, icon/PE checks, Clang sanitiser tests, MSVC static analysis, install/detect/upgrade/rollback/uninstall safety, Win32 message-isolation tests, Windows ASan smoke, bounded process sample, unsigned package rejection, portable/pilot artefacts and GitHub build attestation.
 - [Security analysis #47142514389](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47142514389): CodeQL C++ workflow and PSScriptAnalyzer error checks completed successfully.

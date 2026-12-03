@@ -64,4 +64,4 @@ For vulnerability reports, use [SECURITY.md](SECURITY.md) rather than publishing
 
 [Build and test](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/workflows/build.yml) · [Security analysis](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/workflows/security.yml)
 
-The latest **pre-cleanup** v0.3.7 revision passed both CI workflows. Verify the next v0.3.8 run before using its build artefacts. Artifacts are unsigned, time-limited engineering outputs, not signed releases.
+**v0.3.8 cleanup verified:** [Build and test #47164257009](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164257009) and [Security analysis #47164256933](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164256933) passed. This includes the documentation restructure, test relocations and safer instance-lock uninstall. Verify the latest Actions status after any later repository change. Artefacts are unsigned, time-limited engineering outputs, not signed releases.

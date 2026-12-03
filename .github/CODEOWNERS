@@ -8,3 +8,8 @@
 /tools/ @AdityaSreevatsaK
 /tests/ @AdityaSreevatsaK
 /SECURITY.md @AdityaSreevatsaK
+
+# Release evidence and threat model changes should also be reviewed.
+/docs/RELEASE_REVIEW.md @AdityaSreevatsaK
+/docs/SECURITY_REMEDIATION.md @AdityaSreevatsaK
+/docs/TEST_REPORT.md @AdityaSreevatsaK

@@ -20,3 +20,5 @@ This is a public, **unsigned and unauthorised-for-workplace-use** Windows 11 wel
 - Real Windows 11 notification audio/visual, sign-in, lock/sleep/Explorer/RDP, accessibility, energy and security policy checks are **not** proven by hosted CI. Never invent those results.
 
 Maintain the short canonical docs and append evidence to `docs/TEST_REPORT.md` when a run passes. Keep independent IT/security blockers open in issues #2 and #3. Never describe an unsigned build as an approved distribution.
+
+- Treat the GitHub branch governance as an **external release gate**: CODEOWNERS alone does not protect `master`. The owner/admin must enable protections and independent review before any signed release. Grouped Dependabot Actions PRs are for controlled dependency refresh, not auto-merging.

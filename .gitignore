@@ -8,3 +8,18 @@
 *.ilk
 *.user
 wellness-resource-samples*.csv
+# Avoid accidentally committing unsigned packages or private signing material.
+*.zip
+*.7z
+*.msi
+*.msix
+*.msixbundle
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+*.sarif
+*.log
+.env
+.env.*

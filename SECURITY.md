@@ -18,8 +18,7 @@ For non-sensitive functional defects, open a normal repository issue.
 - Do not install on organisation-managed devices without IT approval.
 - Do not bypass enterprise application controls, PowerShell policy or SmartScreen.
 - The unsigned binary has **no verified publisher identity**.
-- All deployment scripts run only in the interactive current user's context;
-  they are reference tools, not a security-hardened enterprise installer.
+- The deployment helpers act on the invoking user's HKCU and local profile without elevation. They are reference tools, not a security-hardened enterprise installer.
 - Source-code/static analysis and CI provide useful engineering evidence, not
   an independent security assessment.
 
@@ -30,3 +29,5 @@ information, not proof of an IT-approved publisher. Do not execute a package
 delivered through an untrusted channel. A formal employee pilot must use an
 IT-approved, verified signing identity and managed distribution. Provenance
 attestations and CODEOWNERS alone do not replace those controls.
+
+Never rely on `.gitignore` alone to prevent secret commits. Review diffs, use GitHub's secret-scanning controls when available, and keep certificate private keys outside source control and ordinary CI.

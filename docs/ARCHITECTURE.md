@@ -1,6 +1,6 @@
 # Architecture
 
-**Scope:** a native C++17 per-user Windows 11 reminder utility, no server, account, persistence outside HKCU settings or runtime Python.
+**Scope:** a native C++17 per-user Windows 11 reminder utility, no server, account, runtime Python or employee data store. Preferences are HKCU DWORDs; the app also creates a small, empty per-user instance-lock file.
 
 ## Runtime
 

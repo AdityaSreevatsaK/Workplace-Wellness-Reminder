@@ -17,7 +17,7 @@ Windows controls DND, notification appearance and sound. User may pause/disable 
 
 ## Evidence
 
-Latest successful baseline: [Build #47142514501](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47142514501) and [Security #47142514389](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47142514389), v0.3.7. The v0.3.8 restructuring requires its own green runs. See [TEST_REPORT.md](TEST_REPORT.md) for precise coverage and exclusions, [SECURITY_REMEDIATION.md](SECURITY_REMEDIATION.md) for the source-audit findings, and [historical security audit](SECURITY_AUDIT_2026-12-02.md) for dated context.
+v0.3.8 restructuring passed [Build #47164257009](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164257009) and [Security #47164256933](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164256933). A later dependency/governance commit requires a separate run on its own SHA. See [TEST_REPORT.md](TEST_REPORT.md) for precise coverage and exclusions, [SECURITY_REMEDIATION.md](SECURITY_REMEDIATION.md) for the source-audit findings, and [historical security audit](SECURITY_AUDIT_2026-12-02.md) for dated context.
 
 ## Release-gating checklist
 
