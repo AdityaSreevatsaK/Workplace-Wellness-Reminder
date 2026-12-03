@@ -28,3 +28,7 @@ The direct import test is not a dynamic network-traffic monitor. Security analys
 - Independent human security review and IT authorisation. See [release review](RELEASE_REVIEW.md) and [issues #2 and #3](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/issues).
 
 After this cleanup passes, record the new run IDs and any constraints here. Do not claim human/IT gates have passed.
+
+## v0.3.8 post-cleanup lock regression
+
+The updated uninstall helper now treats an active portable instance lock as a **non-fatal, retained** file; this prevents a partially completed uninstall from failing after the installed EXE and registry were already removed. Windows CI checks both paths: a free empty lock is deleted, while an in-use lock remains until the separate holder releases it. Results must be checked in the next build workflow; this description alone is not verification.

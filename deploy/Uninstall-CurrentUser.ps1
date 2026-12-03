@@ -87,8 +87,14 @@ if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
     $file = Get-Item -LiteralPath $lockFile -Force -ErrorAction Stop
     if ($file.Length -eq 0 -and
         ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {
-        # Refuse removal if another running copy still has the file locked.
-        Remove-Item -LiteralPath $lockFile -Force -ErrorAction Stop
+        # A separate portable instance may still hold this lock. Preserve the
+        # file and finish removal of the verified installed copy instead of
+        # failing after the executable and startup entry were already removed.
+        try {
+            Remove-Item -LiteralPath $lockFile -Force -ErrorAction Stop
+        } catch {
+            Write-Warning 'Instance lock is in use or unavailable; retained for the running or future user session.'
+        }
     } else {
         Write-Warning 'Unexpected instance-lock content was retained for manual review.'
     }

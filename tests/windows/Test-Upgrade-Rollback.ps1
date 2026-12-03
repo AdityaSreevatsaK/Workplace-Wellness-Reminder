@@ -110,12 +110,27 @@ try {
     } else {
         Write-Output 'Installed executable could not run on CI desktop; running-app refusal unverified.'
     }
-    & $uninstall
-    Assert-Canary
-    $lockFile = Join-Path $env:LOCALAPPDATA 'WorkplaceWellnessReminder/instance.lock'
-    if (Test-Path -LiteralPath $lockFile) {
-        throw 'Uninstallation left its native single-instance lock file behind.'
+    $lockDir = Join-Path $env:LOCALAPPDATA 'WorkplaceWellnessReminder'
+    $lockFile = Join-Path $lockDir 'instance.lock'
+    New-Item -ItemType Directory -Force -Path $lockDir | Out-Null
+    if (-not (Test-Path -LiteralPath $lockFile)) {
+        [IO.File]::WriteAllBytes($lockFile, [byte[]]@())
     }
+    # Portable copy holds the lock: uninstall should still complete safely,
+    # preserving the locked file until that separate process exits.
+    $heldLock = [IO.File]::Open(
+        $lockFile, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    try {
+        & $uninstall
+    } finally {
+        $heldLock.Dispose()
+    }
+    Assert-Canary
+    if (-not (Test-Path -LiteralPath $lockFile)) {
+        throw 'Uninstall removed an in-use native instance lock.'
+    }
+    Remove-Item -LiteralPath $lockFile -Force -ErrorAction Stop
+    Remove-Item -LiteralPath $lockDir -ErrorAction SilentlyContinue
     $futureValue = (Get-ItemProperty -Path $settings -Name FuturePreference).FuturePreference
     if ($futureValue -ne 'PRESERVE') { throw 'Uninstaller removed an unknown preference' }
     if ((Get-ItemProperty -Path $settings -Name WaterMinutes -ErrorAction SilentlyContinue)) {

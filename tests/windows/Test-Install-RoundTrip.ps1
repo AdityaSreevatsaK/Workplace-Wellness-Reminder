@@ -31,9 +31,20 @@ try {
     $PSNativeCommandUseErrorActionPreference = $false
     & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -File $detect -ExpectedVersion $version | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Installed app detection returned not installed.' }
+    # Simulate the empty native lock left by a fully stopped application.
+    $lockDir = Join-Path $env:LOCALAPPDATA 'WorkplaceWellnessReminder'
+    $lockFile = Join-Path $lockDir 'instance.lock'
+    if (Test-Path -LiteralPath $lockFile) {
+        throw 'Expected a clean instance-lock fixture.'
+    }
+    New-Item -ItemType Directory -Force -Path $lockDir | Out-Null
+    [IO.File]::WriteAllBytes($lockFile, [byte[]]@())
     Write-Output 'Verified installation, SHA-256, ownership record and startup registration.'
 } finally {
     if (Test-Path $marker) { & $uninstall }
+}
+if (Test-Path -LiteralPath $lockFile) {
+    throw 'Uninstaller failed to remove an unused empty native instance lock.'
 }
 if ((Test-Path $dest) -or (Test-Path $marker) -or
     (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -ErrorAction SilentlyContinue)) {
