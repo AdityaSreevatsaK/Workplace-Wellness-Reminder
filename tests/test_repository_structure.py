@@ -59,6 +59,22 @@ class RepositoryStructureTests(unittest.TestCase):
                 self.assertEqual(struct.unpack(">II", data[16:24]), (96, 96))
                 self.assertEqual(hashlib.sha256(data).hexdigest(), expected_hash)
 
+    def test_readme_approved_app_logo_is_valid(self):
+        import hashlib
+        import struct
+
+        image_path = "assets/readme/app-logo.png"
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn('src="' + image_path + '"', readme)
+        data = (ROOT / image_path).read_bytes()
+        self.assertLess(len(data), 16 * 1024)
+        self.assertTrue(data.startswith(bytes.fromhex("89504e470d0a1a0a")))
+        self.assertEqual(struct.unpack(">II", data[16:24]), (128, 128))
+        self.assertEqual(
+            hashlib.sha256(data).hexdigest(),
+            "82b260dd9106b6b31f722eca9922006287947cb1c01ad30406f2ddcedf1445c9",
+        )
+
     def test_version_resources_match_build_and_pilot(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         m = re.search(

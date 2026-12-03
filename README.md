@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/readme/app-logo.png" alt="Workplace Wellness Reminder app logo: two pixel-art office workers running" width="128" height="128">
+</p>
+
 # Workplace Wellness Reminder
 
 A lightweight, offline **Windows 11** tray app for gentle water and movement reminders. No account, network connection, tracking, background service or administrator access is required.
