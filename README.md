@@ -49,6 +49,7 @@ Running the EXE does **not** install it or configure startup. The scripts in `de
 
 ## Documentation
 
+- [Project state and roadmap](docs/PROJECT_STATE.md) and [agent instructions](AGENTS.md)
 - [Architecture](docs/ARCHITECTURE.md) and [development/testing](docs/DEVELOPMENT.md)
 - [Product requirements](docs/PRD.md) and [design decisions](docs/DECISIONS.md)
 - [Test evidence](docs/TEST_REPORT.md) and [security remediation](docs/SECURITY_REMEDIATION.md)

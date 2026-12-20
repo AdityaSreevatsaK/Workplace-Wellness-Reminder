@@ -51,3 +51,7 @@ The latest tested master candidate was [d3ff778](https://github.com/AdityaSreeva
 | Employee pilot | Only after independent security and IT approval; no distribution or production release authorised. |
 
 No new runtime functionality is required for the agreed MVP. The engineering candidate is frozen for demonstration and review; issues #1–#3 remain open for actual acceptance, not further speculative feature development. No credentials, employer identity, sensitive device logs or signing keys belong in this public repository.
+
+## 20 December 2026 baseline reconciliation
+
+The previous documentation-only close-out commit [7221d889](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/7221d8892dd7798d2ce01d4cea2b4814111819d7bbc3997b90cbde33c4d16f2a) subsequently passed [build/test #48245028898](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/48245028898) and [security #48245028855](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/48245028855). This supersedes the earlier unknown CI result for that commit; external acceptance remains unchanged. See [project state](PROJECT_STATE.md) for current capability classifications and open dependency PR. Future changes require their own verification; do not continually commit merely to record the CI run of the preceding documentation commit.
