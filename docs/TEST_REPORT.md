@@ -1,6 +1,8 @@
 # Automated test evidence
 
-**Current candidate:** v0.3.8 (repository cleanup and safe instance-lock uninstall). **Verified source:** commit [983a297](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/983a2971096c493c8f6815d7a2d085172ec89813eb5caad1f13a2f01a4198872), [Build and test #47164257009](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164257009) and [Security analysis #47164256933](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164256933), all passed. A subsequent governance-only change must also pass CI on its own SHA.
+**Current candidate:** v0.3.8, unsigned. **Latest verified source:** [18aa1b1](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/18aa1b1c432527980f0528deb5afa89122c4068f58aa065679a944553b73288d); see [24 December 2026](#24-december-2026-reliability-and-ci-fixes). Later commits must pass CI on their own SHA.
+
+**First v0.3.8 baseline:** commit [983a297](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/983a2971096c493c8f6815d7a2d085172ec89813eb5caad1f13a2f01a4198872) (repository cleanup and safe instance-lock uninstall), [Build and test #47164257009](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164257009) and [Security analysis #47164256933](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/47164256933), all passed.
 
 ## Previous successful baseline (v0.3.7)
 
@@ -55,3 +57,17 @@ No new runtime functionality is required for the agreed MVP. The engineering can
 ## 20 December 2026 baseline reconciliation
 
 The previous documentation-only close-out commit [7221d889](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/7221d8892dd7798d2ce01d4cea2b4814111819d7bbc3997b90cbde33c4d16f2a) subsequently passed [build/test #48245028898](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/48245028898) and [security #48245028855](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/48245028855). This supersedes the earlier unknown CI result for that commit; external acceptance remains unchanged. See [project state](PROJECT_STATE.md) for current capability classifications and open dependency PR. Future changes require their own verification; do not continually commit merely to record the CI run of the preceding documentation commit.
+
+## 24 December 2026 reliability and CI fixes
+
+Every job in these `master` push runs succeeded, including CodeQL, PSScriptAnalyzer and attestation of the unsigned executable.
+
+| Commit | Change | Runs |
+| --- | --- | --- |
+| [72c0085](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/72c008582076dad24b3d87e609624b99004d4b0e4db074cc0cd9f29092c6d227) | [#6](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/pull/6): CodeQL on pull requests, stricter process and signature tests, version stamp in the packaged detection script | [build #51550714820](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/51550714820), [security #51550714801](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/51550714801) |
+| [7d94c4d](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/7d94c4d10135b9564f11526182eb00c3c7ffeefe620f4c2ef27262ae83c41bcf) | [#7](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/pull/7): clock rollback, tray recovery, slow sign-in, `--dev-test` preferences, CodeQL alert fix | [build #51551699969](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/51551699969), [security #51551699996](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/51551699996) |
+| [18aa1b1](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/commit/18aa1b1c432527980f0528deb5afa89122c4068f58aa065679a944553b73288d) | [#8](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/pull/8): version detection, staged-file verification, uninstall with a missing EXE, registry rollback test | [build #51552557417](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/51552557417), [security #51552557518](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/actions/runs/51552557518) |
+
+- **Final build log:** registry rollback was verified, the detection script was stamped 0.3.8.0, and the unsigned package was rejected. The process probe took 75 samples over 152.6 seconds, with at most 1.629 MiB of private bytes. This is a CI sample, not a device benchmark.
+- **Code Scanning:** the alert list, unavailable to earlier reviews, was read on 24 December. Its only alert, `cpp/integer-multiplication-cast-to-long` in `src/ClockAlignedSchedule.cpp`, was open on `7221d889` and is now fixed.
+- **Not covered:** the desktop checks in [#7](https://github.com/AdityaSreevatsaK/Workplace-Wellness-Reminder/pull/7), and validly signed or wrong-signer files. Issues #1–#3 remain open. See [known limits](PROJECT_STATE.md#known-limits).

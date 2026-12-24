@@ -22,7 +22,7 @@ Exit the current tray instance before starting another. Use the two preview opti
 ## Where tests live
 
 - `tests/scheduler_tests.cpp`: pure monotonic developer scheduler.
-- `tests/clock_schedule_tests.cpp`: local wall-clock boundaries, pauses, midnight and DST-like backtracking.
+- `tests/clock_schedule_tests.cpp`: local wall-clock boundaries, pauses, midnight, DST-like backtracking and large clock rollbacks.
 - `tests/windows_resource_tests.cpp`: embedded icon/version/manifest resources.
 - `tests/test_*.py`: asset and PE fixture integrity.
 - `tests/windows/Test-*.ps1`: Windows-only CI installation, rollback, process/resource, message-spoofing and unsigned-package rejection.
@@ -52,9 +52,16 @@ Linux does not build or exercise the Win32 executable. CMake statically links th
 | Symptom / task | Check |
 | --- | --- |
 | Missing banner or audio | Exit duplicate instance; use tray previews and `--dev-test`. Check Windows per-app Notifications, sound and DND, active session and paused/enabled settings. Do not override policy. |
-| Timing differs from launch | Normal scheduling is local-clock aligned, not a countdown. The 30s/60s developer mode is intentionally different. No catch-up. |
-| Tray absent after Explorer restart | Inspect tray registration/recovery and Windows session; do not kill unrelated processes. |
+| Timing differs from launch | Normal scheduling is local-clock aligned, not a countdown. The 30s/60s developer mode is intentionally different. No catch-up. A clock rollback of 75 minutes or less can delay reminders until local time catches up. |
+| Tray icon absent | At sign-in, the app retries for about two minutes, then shows an error and exits. After an Explorer restart, inspect tray registration/recovery and the Windows session; do not kill unrelated processes. |
 | Installer refuses source or uninstall | Follow [pilot instructions](../deploy/README-PILOT.md); inspect ownership/hash, links and running instance. Never force-delete unknown files or registry values. |
-| CI failure | Inspect exact SHA, failed step and logs; run matching tests, preserve negative-case and rollback assertions. PR CodeQL and artifact attestation are intentionally skipped; master push checks both. |
+| Detection reports not detected | Read the reason on standard error. Use the packaged script, which carries its build version, or pass `-ExpectedVersion`. |
+| CI failure | Inspect exact SHA, failed step and logs; run matching tests, preserve negative-case and rollback assertions. |
+| CI process probe says NOT VERIFIED | The runner had no usable notification area, so nothing was measured. The job still passes; do not count it as evidence. |
 
-Build and test runs on push/PR/manual dispatch; security runs on master push/PR/manual dispatch. Master builds can upload the two unsigned ZIP/binary artefacts for seven days; attestation is master-push only. PRs do not publish binaries. Weekly Dependabot groups action updates; review pins, runner compatibility and CI before merge. No release or live deployment workflow exists. Keep diagnostic evidence and do not publish sensitive device traces.
+| Workflow | Runs on | Notes |
+| --- | --- | --- |
+| Build and test | Pull requests, pushes to `master`, manual dispatch | Runs on `master` upload two unsigned artefacts for seven days. Only `master` pushes are attested. Pull requests do not publish binaries. |
+| Security analysis | As above, plus Wednesdays at 03:23 UTC | CodeQL and PSScriptAnalyzer. Pull requests from forks skip CodeQL and are analysed after merging; those from this repository, including Dependabot's, run it. |
+
+A branch without a pull request starts no run unless one is dispatched manually. A newer run cancels an older one on the same ref, except on `master`. Weekly Dependabot groups action updates; review pins, runner compatibility and CI before merge. No release or live deployment workflow exists. Keep diagnostic evidence and do not publish sensitive device traces.
