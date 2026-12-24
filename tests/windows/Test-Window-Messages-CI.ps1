@@ -22,7 +22,8 @@ $exe = (Resolve-Path -LiteralPath $ExecutablePath).Path
 $legacy = [Threading.Mutex]::new($false, 'Local\WorkplaceWellnessReminder.SingleInstance')
 $process = $null
 try {
-    $process = Start-Process -FilePath $exe -ArgumentList '--dev-test' -PassThru
+    # Normal mode: --dev-test never saves preferences, so it would hide a regression.
+    $process = Start-Process -FilePath $exe -PassThru
     $window = [IntPtr]::Zero
     for ($attempt = 0; $attempt -lt 24; ++$attempt) {
         Start-Sleep -Milliseconds 500

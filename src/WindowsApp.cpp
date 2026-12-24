@@ -33,6 +33,8 @@ constexpr UINT kTrayIconId = 1;
 constexpr UINT_PTR kTimerId = 2;
 constexpr UINT_PTR kTrayRecoveryTimerId = 3;
 constexpr UINT kTrayRecoveryIntervalMs = 5000;
+// At least two minutes for a slow shell to become ready at sign-in.
+constexpr int kStartupTrayRetries = 24;
 constexpr UINT kTrayMessage = WM_APP + 1;
 
 constexpr UINT ID_WATER_ENABLE = 100;
@@ -130,26 +132,29 @@ public:
         // Lock detection is required, not an optional best-effort feature.
         if (!WTSRegisterSessionNotification(hwnd_, NOTIFY_FOR_THIS_SESSION)) return false;
         sessionRegistered_ = true;
-        if (!AddTrayIcon()) return false;
+        // The shell may not be ready at sign-in. Retry from the message loop.
+        if (!AddTrayIcon() && !StartTrayRecoveryTimer()) return false;
         return RearmTimer();
     }
 
     void Stop() {
         KillTimer(hwnd_, kTimerId);
         KillTimer(hwnd_, kTrayRecoveryTimerId);
-        if (trayAdded_) {
-            NOTIFYICONDATAW nid{};
-            nid.cbSize = sizeof(nid);
-            nid.hWnd = hwnd_;
-            nid.uID = kTrayIconId;
-            Shell_NotifyIconW(NIM_DELETE, &nid);
-            trayAdded_ = false;
-        }
+        // Delete unconditionally: an icon can exist while trayAdded_ is false,
+        // for example when the shell added it after NIM_ADD had timed out.
+        NOTIFYICONDATAW nid{};
+        nid.cbSize = sizeof(nid);
+        nid.hWnd = hwnd_;
+        nid.uID = kTrayIconId;
+        Shell_NotifyIconW(NIM_DELETE, &nid);
+        trayAdded_ = false;
         if (sessionRegistered_) {
             WTSUnRegisterSessionNotification(hwnd_);
             sessionRegistered_ = false;
         }
     }
+
+    int ExitCode() const { return startupFailed_ ? 1 : 0; }
 
     void OnExplorerRestart() {
         trayAdded_ = false;
@@ -286,7 +291,9 @@ public:
             wallClock_.SuppressCurrentSlot(CurrentLocalWallTime(),
                                            scheduler_.GetSettings());
         }
-        if (command != ID_PAUSE_15 && command != ID_PAUSE_30 && command != ID_RESUME) {
+        // Developer mode must leave the stored production preferences alone.
+        if (!developerMode_ && command != ID_PAUSE_15 &&
+            command != ID_PAUSE_30 && command != ID_RESUME) {
             if (!SaveSettings(scheduler_.GetSettings(), soundEnabled_)) {
                 MessageBoxW(hwnd_,
                     L"Unable to save reminder preferences for the next sign-in.",
@@ -306,15 +313,33 @@ private:
     }
 
     void RestoreTrayIcon() {
+        if (startupFailed_) return;  // The error box is open; the app is closing.
         if (AddTrayIcon()) {
             KillTimer(hwnd_, kTrayRecoveryTimerId);
             return;
         }
+        if (!trayEverAdded_ && ++startupTrayRetries_ >= kStartupTrayRetries) {
+            FatalStartupError();
+            return;
+        }
         // Explorer may broadcast TaskbarCreated before the tray is ready.
         // Retry only on a failure, and stop instead of silently losing the UI.
-        if (!SetTimer(hwnd_, kTrayRecoveryTimerId, kTrayRecoveryIntervalMs, nullptr)) {
-            FatalTimerError();
-        }
+        if (!StartTrayRecoveryTimer()) FatalTimerError();
+    }
+
+    bool StartTrayRecoveryTimer() {
+        return SetTimer(hwnd_, kTrayRecoveryTimerId, kTrayRecoveryIntervalMs,
+                        nullptr) != 0;
+    }
+
+    void FatalStartupError() {
+        startupFailed_ = true;
+        KillTimer(hwnd_, kTrayRecoveryTimerId);
+        MessageBoxW(nullptr,
+            L"Unable to initialise the notification area. "
+            L"The application will exit without sending reminders.",
+            L"Workplace Wellness Reminder", MB_OK | MB_ICONERROR);
+        DestroyWindow(hwnd_);
     }
 
     void CheckReminderTimer() {
@@ -337,8 +362,15 @@ private:
                         static_cast<int>(ARRAYSIZE(nid.szTip)))) {
             return false;
         }
-        if (!Shell_NotifyIconW(NIM_ADD, &nid)) return false;
+        // NIM_ADD fails if the icon already exists: Windows also broadcasts
+        // TaskbarCreated on primary display DPI changes, and a timed-out add can
+        // still succeed. Updating the existing icon then restores it.
+        if (!Shell_NotifyIconW(NIM_ADD, &nid) &&
+            !Shell_NotifyIconW(NIM_MODIFY, &nid)) {
+            return false;
+        }
         trayAdded_ = true;
+        trayEverAdded_ = true;
         nid.uVersion = NOTIFYICON_VERSION_4;
         Shell_NotifyIconW(NIM_SETVERSION, &nid);
         return true;
@@ -571,6 +603,9 @@ private:
     bool developerMode_ = false;
     bool soundEnabled_ = true;
     bool trayAdded_ = false;
+    bool trayEverAdded_ = false;
+    int startupTrayRetries_ = 0;
+    bool startupFailed_ = false;
     bool sessionRegistered_ = false;
     bool locked_ = false;
     bool disconnected_ = false;
@@ -640,7 +675,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
             return 0;
         case WM_DESTROY:
             if (g_app) g_app->Stop();
-            PostQuitMessage(0);
+            PostQuitMessage(g_app ? g_app->ExitCode() : 0);
             return 0;
         default:
             return DefWindowProcW(hwnd, message, wparam, lparam);

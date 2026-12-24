@@ -40,19 +40,26 @@ Assert-NoReparseAncestors $ExecutablePath
 Assert-NoReparseAncestors $source
 Assert-NoReparseAncestors $dir
 Assert-NoReparseAncestors $dest
-if ($ExpectedSignerThumbprint) {
-    $signature = Get-AuthenticodeSignature -LiteralPath $source
-    if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
-        $signature.SignerCertificate.Thumbprint -ne $ExpectedSignerThumbprint) {
-        throw 'Source executable does not match the approved valid publisher signature.'
+function Get-VerifiedExecutable([string]$path, [string]$label) {
+    if ($ExpectedSignerThumbprint) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $path
+        if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
+            $signature.SignerCertificate.Thumbprint -ne $ExpectedSignerThumbprint) {
+            throw "$label executable does not match the approved valid publisher signature."
+        }
     }
-}
-if ($ExpectedSha256) {
-    $incomingHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-    if ($incomingHash -ne $ExpectedSha256) {
-        throw 'Source SHA-256 does not match the independently supplied expected hash.'
+    $fileHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    if ($ExpectedSha256 -and $fileHash -ne $ExpectedSha256) {
+        throw "$label SHA-256 does not match the independently supplied expected hash."
     }
+    $info = (Get-Item -LiteralPath $path -Force).VersionInfo
+    if ($info.ProductName -ne 'Workplace Wellness Reminder' -or $info.OriginalFilename -ne 'WorkplaceWellnessReminder.exe') {
+        throw "$label executable has an unexpected product identity."
+    }
+    return [pscustomobject]@{ Hash = $fileHash; Version = $info.ProductVersion }
 }
+# Fail fast before touching the profile. The staged copy is verified again below.
+$preflight = Get-VerifiedExecutable $source 'Source'
 function Read-Value([string]$key, [string]$name) {
     $item = Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue
     if ($null -eq $item) { return $null }
@@ -80,10 +87,6 @@ function Assert-NotRunning([string]$path) {
             throw 'Exit the installed application using its tray icon before updating.'
         }
     }
-}
-$info = (Get-Item -LiteralPath $source).VersionInfo
-if ($info.ProductName -ne 'Workplace Wellness Reminder' -or $info.OriginalFilename -ne 'WorkplaceWellnessReminder.exe') {
-    throw 'Source executable has an unexpected product identity.'
 }
 $fileExisted = Test-Path -LiteralPath $dest -PathType Leaf
 $oldMarker = Read-Value $installKey 'InstallPath'
@@ -115,12 +118,11 @@ try {
     Assert-NoReparseAncestors $source
     Assert-NoReparseAncestors $dest
     Copy-Item -LiteralPath $source -Destination $stage -ErrorAction Stop
-    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-    if ($ExpectedSha256 -and $hash -ne $ExpectedSha256) {
-        throw 'Source SHA-256 changed after preflight verification.'
-    }
-    if ((Get-FileHash -LiteralPath $stage -Algorithm SHA256).Hash -ne $hash) {
-        throw 'Staged executable failed integrity check.'
+    # $source can change after preflight, so only the staged file decides what is
+    # installed and recorded.
+    $verified = Get-VerifiedExecutable $stage 'Staged'
+    if ($verified.Hash -ne $preflight.Hash) {
+        throw 'Source executable changed after preflight verification.'
     }
     if ($fileExisted) {
         Assert-NoReparseAncestors $backup
@@ -138,15 +140,26 @@ try {
     New-ItemProperty -Path $runKey -Name $runName -Value $runValue -PropertyType String -Force -ErrorAction Stop | Out-Null
     Ensure-RegistryKey $installKey
     New-ItemProperty -Path $installKey -Name 'InstallPath' -Value $target -PropertyType String -Force -ErrorAction Stop | Out-Null
-    New-ItemProperty -Path $installKey -Name 'InstalledSha256' -Value $hash -PropertyType String -Force -ErrorAction Stop | Out-Null
-    New-ItemProperty -Path $installKey -Name 'Version' -Value $info.ProductVersion -PropertyType String -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $installKey -Name 'InstalledSha256' -Value $verified.Hash -PropertyType String -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $installKey -Name 'Version' -Value $verified.Version -PropertyType String -Force -ErrorAction Stop | Out-Null
+    if ($env:GITHUB_ACTIONS -eq 'true' -and $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_REGISTRY -eq '1') {
+        throw 'Deliberate CI-only injected registry rollback test.'
+    }
     if (-not (Test-Path -LiteralPath $dest -PathType Leaf) -or
-        (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $hash -or
+        (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $verified.Hash -or
         (Read-Value $runKey $runName) -ne $runValue) {
         throw 'Installation verification failed.'
     }
     $ok = $true
 } finally {
+    # Remove the stage file first, so that a failing rollback step cannot leave it behind.
+    if (Test-Path -LiteralPath $stage) {
+        try {
+            Remove-Item -LiteralPath $stage -Force -ErrorAction Stop
+        } catch {
+            Write-Warning "Staged file could not be removed: $stage"
+        }
+    }
     if ($ok) {
         if ($oldMoved -and (Test-Path -LiteralPath $backup)) {
             Remove-Item -LiteralPath $backup -Force -ErrorAction Stop
@@ -163,7 +176,6 @@ try {
         Restore-Value $installKey 'InstalledSha256' $oldHash
         Restore-Value $installKey 'Version' $oldVersion
     }
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force -ErrorAction Stop }
     if (-not $ok -and $createdDir -and (Test-Path -LiteralPath $dir)) {
         Remove-Item -LiteralPath $dir -ErrorAction SilentlyContinue
     }

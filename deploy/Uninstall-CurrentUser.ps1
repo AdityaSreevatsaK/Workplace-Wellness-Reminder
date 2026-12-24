@@ -52,10 +52,13 @@ if (-not $ownedPath -or -not $ownedHash -or
 if ($run -and $run -ne ('"' + $dest + '"')) {
     throw 'Startup entry points elsewhere. Refusing unsafe removal.'
 }
-if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) {
-    throw 'Installed executable is missing. Manual reconciliation needed.'
+# Quarantine, manual deletion or an interrupted uninstall can remove the EXE first.
+# The checks above still prove ownership, so finish removing what is left.
+$exeMissing = -not (Test-Path -LiteralPath $dest)
+if (-not $exeMissing -and -not (Test-Path -LiteralPath $dest -PathType Leaf)) {
+    throw 'Installed executable path is not a file. Manual reconciliation needed.'
 }
-if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $ownedHash) {
+if (-not $exeMissing -and (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $ownedHash) {
     throw 'Installed executable was modified. Refusing to delete it.'
 }
 foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'WorkplaceWellnessReminder.exe'" -ErrorAction Stop)) {
@@ -66,7 +69,7 @@ foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'WorkplaceW
     }
 }
 Assert-NoReparseAncestors $dest
-Remove-Item -LiteralPath $dest -Force -ErrorAction Stop
+if (-not $exeMissing) { Remove-Item -LiteralPath $dest -Force -ErrorAction Stop }
 if ($run) { Remove-ItemProperty -LiteralPath $runKey -Name $runName -ErrorAction Stop }
 Remove-Item -LiteralPath $marker -Force -ErrorAction Stop
 if (-not $KeepPreferences -and (Test-Path -LiteralPath $settings)) {
@@ -113,4 +116,8 @@ function Remove-EmptyDirectory([string]$path) {
 }
 Remove-EmptyDirectory $lockDir
 Remove-EmptyDirectory $dir
-Write-Output 'The verified per-user application was removed; no processes were terminated.'
+if ($exeMissing) {
+    Write-Output 'The installed executable was already missing; its remaining per-user records were removed. No processes were terminated.'
+} else {
+    Write-Output 'The verified per-user application was removed; no processes were terminated.'
+}

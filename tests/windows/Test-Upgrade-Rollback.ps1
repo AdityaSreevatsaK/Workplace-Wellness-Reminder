@@ -64,6 +64,45 @@ try {
     if (-not ($fileMatch -and $registryMatch -and $startupMatch)) {
         throw 'Rollback failed to preserve previous binary, record or startup.'
     }
+    # Fail again after the registry writes. The installer compares paths without
+    # case, so upper-case fixtures show whether each value was really restored.
+    $before = @{
+        Run = $oldRun.ToUpperInvariant()
+        InstallPath = $dest.ToUpperInvariant()
+        InstalledSha256 = $oldHash
+        Version = '0.0.0.1'
+    }
+    Set-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder -Value $before.Run
+    Set-ItemProperty -Path $marker -Name InstallPath -Value $before.InstallPath
+    Set-ItemProperty -Path $marker -Name Version -Value $before.Version
+    $env:WELLNESS_INSTALL_TEST_FAIL_AFTER_REGISTRY = '1'
+    $failure = ''
+    try { & $install -ExecutablePath $source -Quiet }
+    catch { $failure = $_.Exception.Message }
+    finally { Remove-Item Env:WELLNESS_INSTALL_TEST_FAIL_AFTER_REGISTRY -ErrorAction SilentlyContinue }
+    if ($failure -ne 'Deliberate CI-only injected registry rollback test.') {
+        throw "Injected registry failure was not surfaced: $failure"
+    }
+    $record = Get-ItemProperty -Path $marker
+    $after = @{
+        Run = (Get-ItemProperty -Path $runKey -Name WorkplaceWellnessReminder).WorkplaceWellnessReminder
+        InstallPath = $record.InstallPath
+        InstalledSha256 = $record.InstalledSha256
+        Version = $record.Version
+    }
+    foreach ($name in $before.Keys) {
+        if ($after[$name] -cne $before[$name]) {
+            throw "Registry rollback did not restore ${name}: $($after[$name])"
+        }
+    }
+    if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $oldHash) {
+        throw 'Registry rollback did not restore the previous binary.'
+    }
+    if (Get-ChildItem -LiteralPath (Split-Path $dest) -Filter '.wellness-*' -Force) {
+        throw 'Failed upgrade left a stage or backup file.'
+    }
+    Assert-Canary
+    Write-Output 'Verified registry rollback of Run, InstallPath, InstalledSha256 and Version.'
     & $install -ExecutablePath $source -Quiet
     Assert-Canary
     if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $newHash -or
