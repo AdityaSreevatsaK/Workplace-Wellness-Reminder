@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory=$true)]
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
     [string]$ExecutablePath,
-    [ValidateRange(5,120)]
+    [ValidateRange(5,180)]
     [int]$DurationSeconds = 25
 )
 $ErrorActionPreference = 'Stop'

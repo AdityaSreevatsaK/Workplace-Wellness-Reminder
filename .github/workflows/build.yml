@@ -117,7 +117,8 @@ jobs:
         run: ./tests/windows/Test-Window-Messages-CI.ps1 -ExecutablePath ./build-asan/Release/WorkplaceWellnessReminder.exe
       - name: Observe native process resources on Windows CI
         shell: pwsh
-        run: ./tests/windows/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
+        # Outlast the two minutes of tray icon retries that precede the start-up error dialog.
+        run: ./tests/windows/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 150
       - name: Package optional unsigned pilot installer
         shell: pwsh
         run: |
