@@ -22,3 +22,13 @@ This is a public, **unsigned and unauthorised-for-workplace-use** Windows 11 wel
 Maintain the short canonical docs and append evidence to `docs/TEST_REPORT.md` when a run passes. Keep independent IT/security blockers open in issues #2 and #3. Never describe an unsigned build as an approved distribution.
 
 - Treat the GitHub branch governance as an **external release gate**: CODEOWNERS alone does not protect `master`. The owner/admin must enable protections and independent review before any signed release. Grouped Dependabot Actions PRs are for controlled dependency refresh, not auto-merging.
+
+## Mandatory dynamic state discovery
+
+Before substantial work, inspect `git status --short`, current branch/HEAD, recent commits/diffs, remote default and feature refs, open issues/PRs and overlapping ownership, actual source/configuration/dependencies/tests, current CI jobs and artefacts, release and deployment evidence. If connector-only, inspect the remote equivalent and explicitly mark local working tree/build unavailable. Read [project state](docs/PROJECT_STATE.md) as a dated navigation aid, not authority. Prefer current code and exact-ref verification over old docs or AI summaries. Classify implemented, CI-verified, independently/device-verified, partially implemented, planned, deprecated and unknown separately; a green CI run does not authorise release.
+
+## Change, review and handover
+
+Use an isolated scoped branch and PR for substantive updates, inspect the outgoing diff and public exposure (including logs and artefacts), preserve unrelated work, and validate on the exact candidate before merge. Check post-merge CI and record remaining unknowns. Do not bypass any branch/approval requirement or self-certify independent security. Review weekly grouped dependency PRs separately; preserve essential build/security/attestation checks. Keep seven-day unsigned test artefacts and avoid unnecessary uploads; never erase audit evidence merely to make CI look clean.
+
+Update the relevant canonical documentation and dated evidence for any material change (architecture, features, dependencies, security, release/deployment state, risks or next priorities). Never put private or restricted information in this public repository.
