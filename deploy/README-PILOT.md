@@ -18,7 +18,7 @@
 .\Install-CurrentUser.ps1 -ExecutablePath .\WorkplaceWellnessReminder.exe
 ~~~
 
-This validates source metadata/hash, stages a copy, records ownership and verifies HKCU sign-in startup. It **does not start** the program during installation. Start it manually, or let the user sign in again. An interactive confirmation is attempted. Use `-Quiet` only in an authorised automation scenario.
+This validates source metadata/hash, stages a copy, repeats every check on that staged copy before installing it, records ownership and verifies HKCU sign-in startup. It **does not start** the program during installation. Start it manually, or let the user sign in again. An interactive confirmation is attempted. Use `-Quiet` only in an authorised automation scenario.
 
 Where IT independently supplies an expected source checksum and/or approved signing-certificate thumbprint, add `-ExpectedSha256` and/or `-ExpectedSignerThumbprint`. **The current unsigned EXE cannot pass a genuine signed-publisher gate.** Copying a checksum from the same untrusted ZIP does not authenticate the source.
 
@@ -30,7 +30,11 @@ Where IT independently supplies an expected source checksum and/or approved sign
 .\Uninstall-CurrentUser.ps1
 ~~~
 
-Detection returns exit status 0 and output when version, hash, installation marker and Run entry match. Removal refuses unknown/modified binaries and still-running installed processes, never kills other processes, and preserves unknown files/registry settings. Add `-KeepPreferences` to preserve user reminder settings. It also safely removes the known empty app-owned instance lock.
+Detection returns exit status 0 and output when version, hash, installation marker and Run entry match. Otherwise it returns 1 with no standard output and gives the reason on standard error.
+
+Intune runs detection scripts without arguments, so the packaged `Detect-CurrentUser.ps1` carries the four-part version it was built with as its default. Upload that copy, from the same package as the EXE. A copy taken straight from the source repository has no version and never reports "detected" unless you pass `-ExpectedVersion`.
+
+Removal refuses unknown/modified binaries and still-running installed processes, never kills other processes, and preserves unknown files/registry settings. Add `-KeepPreferences` to preserve user reminder settings. It also safely removes the known empty app-owned instance lock. If the installed EXE is already missing, for example after antivirus quarantine, removal still clears the matching startup entry, ownership record and settings, and says that the EXE was missing.
 
 ## Known limitations
 
