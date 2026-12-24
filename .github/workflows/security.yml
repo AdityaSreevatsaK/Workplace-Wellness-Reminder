@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Initialise CodeQL for native Windows C++
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # pinned v4
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # pinned v4
         with:
           languages: cpp
           build-mode: manual
@@ -39,7 +39,7 @@ jobs:
           cmake -S . -B build-codeql -G "Visual Studio 17 2022" -A x64
           cmake --build build-codeql --config Release --parallel
       - name: Analyse C++ for security findings
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # pinned v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # pinned v4
   powershell-static:
     runs-on: windows-2022
     timeout-minutes: 15
