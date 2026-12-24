@@ -1,16 +1,20 @@
 name: Build and test
 on:
   push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Each master run gets its own group, so a later run never cancels it, even
+  # while it is still queued. Other refs keep only their newest run.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 jobs:
   core-linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node.js 24)
         with:
@@ -30,6 +34,7 @@ jobs:
           ctest --test-dir build-sanitized --output-on-failure
   windows-x64:
     runs-on: windows-2022
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node.js 24)
         with:
@@ -112,7 +117,8 @@ jobs:
         run: ./tests/windows/Test-Window-Messages-CI.ps1 -ExecutablePath ./build-asan/Release/WorkplaceWellnessReminder.exe
       - name: Observe native process resources on Windows CI
         shell: pwsh
-        run: ./tests/windows/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 90
+        # Outlast the two minutes of tray icon retries that precede the start-up error dialog.
+        run: ./tests/windows/Test-Process-CI.ps1 -ExecutablePath ./build/Release/WorkplaceWellnessReminder.exe -DurationSeconds 150
       - name: Package optional unsigned pilot installer
         shell: pwsh
         run: |
@@ -126,6 +132,22 @@ jobs:
           $exe = "$target/WorkplaceWellnessReminder.exe"
           $version = (Get-Item $exe).VersionInfo.ProductVersion
           $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          # Intune runs detection scripts without arguments, so the packaged copy
+          # must carry the version it is meant to detect.
+          if ($version -notmatch '\A\d+\.\d+\.\d+\.\d+\z') { throw "Unexpected product version: '$version'" }
+          $detector = (Resolve-Path "$target/Detect-CurrentUser.ps1").Path
+          $placeholder = "[string]`$ExpectedVersion = ''"
+          $source = [IO.File]::ReadAllText($detector)
+          $found = [regex]::Matches($source, [regex]::Escape($placeholder)).Count
+          if ($found -ne 1) { throw "Expected one version placeholder in Detect-CurrentUser.ps1, found $found" }
+          [IO.File]::WriteAllText($detector, $source.Replace($placeholder, "[string]`$ExpectedVersion = '$version'"))
+          $tokens = $null
+          $errors = $null
+          $script = [System.Management.Automation.Language.Parser]::ParseFile($detector, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { throw "Stamped detection script does not parse: $($errors -join '; ')" }
+          $parameter = $script.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ExpectedVersion' }
+          if ($parameter.DefaultValue.Value -ne $version) { throw 'The version stamp is not the ExpectedVersion default' }
+          Write-Output "Stamped packaged Detect-CurrentUser.ps1 with ExpectedVersion $version"
           @(
             "Product: Workplace Wellness Reminder",
             "Version: $version",
@@ -159,6 +181,7 @@ jobs:
     needs: windows-x64
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write

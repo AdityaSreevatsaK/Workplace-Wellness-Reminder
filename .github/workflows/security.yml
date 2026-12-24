@@ -4,17 +4,23 @@ on:
     branches: [master]
   workflow_dispatch:
   pull_request:
+  schedule:
+    - cron: '23 3 * * 3' # Wednesdays, 03:23 UTC
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Each master run gets its own group, so a later run never cancels it, even
+  # while it is still queued. Other refs keep only their newest run.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 jobs:
   codeql-windows-cpp:
-    # The upload requires security-events:write, so never give that permission
-    # to source from an untrusted fork or pull request.
-    if: github.event_name != 'pull_request'
+    # The upload requires security-events:write. Fork tokens cannot have it, so
+    # fork pull requests skip this job and are analysed after merging. Dependabot
+    # branches live in this repository, and the permissions below cover them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2022
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
@@ -36,6 +42,7 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # pinned v4
   powershell-static:
     runs-on: windows-2022
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
