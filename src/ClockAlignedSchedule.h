@@ -29,6 +29,8 @@ public:
 
     // Record the current time-slot after launch, unlock, pause/resume or
     // settings changes. Never replay an earlier boundary as a backlog.
+    // After a large clock rollback, slots seen on the old clock are forgotten
+    // so reminders resume at the next boundary of the new local time.
     void SuppressCurrentSlot(LocalWallTime now, const Settings& settings);
 
     // A boundary is eligible only during the first 10 seconds of its minute.
@@ -41,6 +43,9 @@ public:
 
 private:
     static std::int64_t SlotKey(LocalWallTime now, int intervalMinutes);
+    // False for a one-hour DST fallback or a small clock correction.
+    bool IsLargeRollback(LocalWallTime now) const;
+    std::int64_t latestMinute_ = 0;  // Latest local time seen on this clock.
     std::int64_t lastWaterSlot_ = 0;
     std::int64_t lastMovementSlot_ = 0;
 };
