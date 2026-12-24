@@ -64,6 +64,30 @@ int main() {
     CHECK(!dst.Poll(At(0, 0), defaults, true).movement);
     CHECK(dst.Poll(At(2, 0), defaults, true).movement);
 
+    // The same fallback across a year end is still one hour, not a large rollback.
+    ClockAlignedSchedule yearEnd({2026, 12, 31, 22, 58, 0, 0}, defaults);
+    CHECK(yearEnd.Poll({2026, 12, 31, 23, 0, 0, 0}, defaults, true).movement);
+    CHECK(yearEnd.Poll({2027, 1, 1, 0, 0, 0, 0}, defaults, true).movement);
+    CHECK(!yearEnd.Poll({2026, 12, 31, 23, 0, 0, 0}, defaults, true).movement);
+    CHECK(!yearEnd.Poll({2027, 1, 1, 0, 0, 0, 0}, defaults, true).movement);
+    CHECK(yearEnd.Poll({2027, 1, 1, 1, 0, 0, 0}, defaults, true).movement);
+
+    // Large same-day rollback (time-zone travel): resume at the next new
+    // boundary, without firing the slot in progress.
+    ClockAlignedSchedule travel(At(17, 58), defaults);
+    CHECK(travel.Poll(At(18, 0), defaults, true).movement);
+    travel.SuppressCurrentSlot(At(4, 0, 1), defaults);
+    CHECK(!travel.Poll(At(4, 0, 2), defaults, true).movement);
+    CHECK(travel.Poll(At(4, 30), defaults, true).water);
+    CHECK(travel.Poll(At(5, 0), defaults, true).movement);
+
+    // Clock corrected from three days ahead, noticed only by the next poll.
+    ClockAlignedSchedule corrected(At(18, 0, 0, 0, 6), defaults);
+    due = corrected.Poll(At(18, 0, 5), defaults, true);
+    CHECK(!due.water && !due.movement);
+    CHECK(corrected.Poll(At(18, 45), defaults, true).water);
+    CHECK(corrected.Poll(At(19, 0), defaults, true).movement);
+
     // Cross midnight, clock still fires at midnight when app remains open.
     ClockAlignedSchedule midnight(At(23, 50), defaults);
     due = midnight.Poll(At(0, 0, 0, 80, 4), defaults, true);
